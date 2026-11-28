@@ -70,6 +70,35 @@
 
 ;;; Markdown
 
+(defun markdown-view-toggle ()
+  "Toggle between `markdown-mode' and `markdown-view-mode'."
+  (interactive)
+  (if (derived-mode-p 'markdown-view-mode)
+      (markdown-mode)
+    (markdown-view-mode)))
+
+(defun gm/markdown-open-externally (url)
+  "Hand local non-text Markdown links to macOS `open' (slicer, Preview, …)."
+  (let ((file (expand-file-name url)))
+    (when (and (file-regular-p file)    ; also skips http: and directories
+               (not (string-match-p
+                     "\\.\\(md\\|markdown\\|txt\\|org\\|scad\\|sh\\|el\\|json\\)\\'"
+                     file)))
+      (call-process "open" nil 0 nil file)
+      t)))
+
+(defun gm/markdown-enter ()
+  "Follow the link at point, else do the normal RET."
+  (interactive)
+  (if (markdown-link-p)
+      (markdown-follow-link-at-point)
+    (call-interactively #'markdown-enter-key)))
+
 (use-package markdown-mode
   :defer t
-  :config (keymap-set markdown-mode-map "C-c -" #'text-scale-decrease))
+  :config
+  (add-hook 'markdown-follow-link-functions #'gm/markdown-open-externally)
+  (keymap-set markdown-mode-map "RET" #'gm/markdown-enter)
+  (keymap-set markdown-mode-map "C-c -" #'text-scale-decrease)
+  (keymap-set markdown-mode-map "C-c C-v" #'markdown-view-toggle)
+  (keymap-set markdown-view-mode-map "q" #'markdown-view-toggle))
