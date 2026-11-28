@@ -208,6 +208,36 @@ proceed."
                ;; which xref reports as a failed search.
                '(ag . "xargs -0 ag <C> --silent --nogroup --nocolor --filename --numbers -- <R>"))
   (setq xref-search-program 'ag))
+
+;; find-file-at-point and relative names containing spaces.  With
+;; `ffap-file-name-with-spaces', ffap starts the name at the first "/" near
+;; point, so "Cubicle Hanger/a.3mf" loses "Cubicle Hanger".  Instead, assume
+;; the name starts at point and ends at the first 1- to 5-character extension
+;; (.c, .md, .json) on the same line.  Falls back to plain ffap.  Leading
+;; quote/backtick characters are skipped, since `markdown-view-mode' hides
+;; them and point can sit on one without it showing.
+(defun my/ffap-guesser-with-spaces (orig-fun &rest args)
+  "Around advice for `ffap-guesser': try the name starting at point first."
+  (let* ((start (save-excursion (skip-chars-forward "`'\"") (point)))
+         (name (and (not (use-region-p))
+                    (save-excursion
+                      (goto-char start)
+                      (looking-at ".*?\\.[[:alnum:]]\\{1,5\\}\\_>"))
+                    (match-string-no-properties 0)))
+         (hit (and name (or (ffap-file-exists-string name)
+                            (ffap-in-project name)))))
+    (if hit
+        (progn (setq ffap-string-at-point-region
+                     (list start (+ start (length name))))
+               hit)
+      ;; Point not at the start of a known name (e.g. mid-path): plain ffap,
+      ;; without the space handling that mangles absolute/~ paths there.
+      (or (let ((ffap-file-name-with-spaces nil)) (apply orig-fun args))
+          (apply orig-fun args)))))
+
+(with-eval-after-load 'ffap
+  (advice-add 'ffap-guesser :around #'my/ffap-guesser-with-spaces))
+
 (use-package ucs-utils :defer t)
 
 (use-package iedit

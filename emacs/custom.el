@@ -25,6 +25,7 @@
  '(eca-worktree-mode 'isolated)
  '(ediff-window-setup-function 'ediff-setup-windows-plain)
  '(exec-path-from-shell-check-startup-files nil nil nil "PATH is set in .zshrc (via .zsh-env-vars.sh), hence the default -i; don't warn about it.")
+ '(ffap-file-name-with-spaces 1)
  '(fill-column 80)
  '(flycheck-display-errors-delay 0)
  '(flycheck-sql-sqlint-executable "/opt/homebrew/bin/sql-lint")
