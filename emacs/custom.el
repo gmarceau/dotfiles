@@ -20,6 +20,7 @@
  '(custom-enabled-themes '(tango-dark))
  '(dape-buffer-window-arrangement 'right)
  '(dape-inlay-hints t)
+ '(eca-chat-expandable-block-bg-shift-1 17 nil nil "Default 5 made user prompts barely distinguishable from the background.")
  '(eca-chat-use-side-window nil)
  '(eca-send-process-id t)
  '(eca-worktree-mode 'isolated)
