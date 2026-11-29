@@ -50,6 +50,29 @@ defaults to this directory.
 State lives in `<project>/.agent-profile.json`, which records every file and
 directory agent-profile created, so `off` touches nothing else.
 
-Development: `task check` (pytest + mypy --strict).
+## Onboarding
+
+Friends need only `git`, a current `node` + `npx`, and `uv`:
+
+```sh
+git clone https://github.com/gmarceau/dotfiles.git
+cd dotfiles/agent-profile
+uv run agent-profile -C ~/code/my-project conservative
+```
+
+- `uv run` has no install step; `uv tool install --editable .` gives a
+  persistent `agent-profile` on your PATH instead.
+- The first activation downloads agent-skills-cli through `npx -y`; later
+  calls reuse the npm cache.
+- agent-skills-cli sends one anonymous count per command to agentskills.in;
+  agent-profile already sets `DISABLE_TELEMETRY=1` on every engine call.
+- Swap sets inside a project: `agent-profile off`, then activate the other
+  set. Skills of yours to share live in a GitHub repo of skill dirs
+  (`<skill>/SKILL.md`), registered line-by-line in `profiles/*.profile` —
+  a friend's repo is just another line, and every install still passes
+  agent-skills-cli's security scan.
+
+Development: `task check` (pytest + mypy --strict); `task live` for a real
+npx + GitHub smoke.
 
 Tracked in beads under `dotfiles-cvq`.
