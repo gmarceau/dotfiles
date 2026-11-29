@@ -29,9 +29,17 @@ def test_comments_and_blank_lines_are_ignored() -> None:
     ]
 
 
-def test_hash_inside_a_source_is_a_git_ref_not_a_comment() -> None:
-    (entry,) = parse_profile("demo", "owner/repo#dev\n").entries
-    assert entry == ProfileEntry(line=1, source="owner/repo#dev", kind="github")
+def test_hash_inside_a_source_is_not_a_comment() -> None:
+    # `owner/repo#dev` must not silently install the default branch of owner/repo;
+    # git refs do not work in agent-skills-cli v1.2.0, so it is rejected.
+    with pytest.raises(ConfigError) as excinfo:
+        parse_profile("demo", "owner/repo#dev\n")
+    assert "owner/repo#dev" in str(excinfo.value)
+
+
+def test_entry_model() -> None:
+    (entry,) = parse_profile("demo", "owner/repo@skill\n").entries
+    assert entry == ProfileEntry(line=1, source="owner/repo@skill", kind="github")
 
 
 @pytest.mark.parametrize(
@@ -39,8 +47,6 @@ def test_hash_inside_a_source_is_a_git_ref_not_a_comment() -> None:
     [
         ("vercel-labs/agent-skills", "github"),
         ("vercel-labs/agent-skills@react-best-practices", "github"),
-        ("owner/repo#dev", "github"),
-        ("owner/repo#v1.2@skill-name", "github"),
         ("my.org/repo_name", "github"),
         ("@facebook/verify", "marketplace"),
         ("@anthropics/xlsx", "marketplace"),
@@ -65,6 +71,8 @@ def test_valid_source_forms(source: str, kind: str) -> None:
         "/abs/dir",
         "owner/repo/extra",
         "owner/repo@",
+        "owner/repo#dev",  # git refs do not work in agent-skills-cli v1.2.0
+        "owner/repo#v1.2@skill-name",
         "@scope",
         "npm:",
         "owner/repo extra-token",

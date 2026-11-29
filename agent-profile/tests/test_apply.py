@@ -1,4 +1,5 @@
 import pytest
+from conftest import FakeEngine
 from plumbum import LocalPath
 
 from agent_profile.apply import apply_profile
@@ -27,7 +28,7 @@ def project(tmp: LocalPath) -> LocalPath:
 
 
 def test_copies_rules_into_eca_rules(home: LocalPath, project: LocalPath) -> None:
-    apply_profile(project, home, "ambitious")
+    apply_profile(project, home, "ambitious", FakeEngine())
     rules = project / ".eca" / "rules"
     assert sorted(p.name for p in rules.list()) == ["scope.md", "tests.md"]
     assert (rules / "scope.md").read() == "# Scope\nGo big.\n"
@@ -36,7 +37,7 @@ def test_copies_rules_into_eca_rules(home: LocalPath, project: LocalPath) -> Non
 def test_state_records_copied_rules_and_created_dirs(
     home: LocalPath, project: LocalPath
 ) -> None:
-    returned = apply_profile(project, home, "ambitious")
+    returned = apply_profile(project, home, "ambitious", FakeEngine())
     assert load_state(project) == returned == ProfileState(
         profile="ambitious",
         created_dirs=(".eca", ".eca/rules"),
@@ -48,7 +49,7 @@ def test_existing_dirs_are_not_recorded_as_created(
     home: LocalPath, project: LocalPath
 ) -> None:
     (project / ".eca" / "rules").mkdir()
-    state = apply_profile(project, home, "ambitious")
+    state = apply_profile(project, home, "ambitious", FakeEngine())
     assert state.created_dirs == ()
 
 
@@ -56,14 +57,14 @@ def test_only_eca_rules_recorded_when_eca_exists(
     home: LocalPath, project: LocalPath
 ) -> None:
     (project / ".eca").mkdir()
-    state = apply_profile(project, home, "ambitious")
+    state = apply_profile(project, home, "ambitious", FakeEngine())
     assert state.created_dirs == (".eca/rules",)
 
 
 def test_missing_rules_dir_is_skipped_silently(
     home: LocalPath, project: LocalPath
 ) -> None:
-    state = apply_profile(project, home, "norules")
+    state = apply_profile(project, home, "norules", FakeEngine())
     assert state == ProfileState(profile="norules")
     assert not (project / ".eca").exists()
 
@@ -75,7 +76,7 @@ def test_conflicting_rule_aborts_with_no_partial_copy(
     rules.mkdir()
     (rules / "tests.md").write("mine\n")  # sorts after scope.md
     with pytest.raises(SyncError) as excinfo:
-        apply_profile(project, home, "ambitious")
+        apply_profile(project, home, "ambitious", FakeEngine())
     assert ".eca/rules/tests.md" in str(excinfo.value)
     assert not (rules / "scope.md").exists()
     assert (rules / "tests.md").read() == "mine\n"
@@ -87,7 +88,7 @@ def test_refuses_when_a_profile_is_already_active(
 ) -> None:
     save_state(project, ProfileState(profile="conservative"))
     with pytest.raises(SyncError) as excinfo:
-        apply_profile(project, home, "ambitious")
+        apply_profile(project, home, "ambitious", FakeEngine())
     assert "conservative" in str(excinfo.value)
     assert "off" in str(excinfo.value)
     assert not (project / ".eca").exists()
@@ -98,7 +99,7 @@ def test_invalid_profile_aborts_before_touching_project(
 ) -> None:
     (home / "profiles" / "ambitious.profile").write("not a source\n")
     with pytest.raises(ConfigError):
-        apply_profile(project, home, "ambitious")
+        apply_profile(project, home, "ambitious", FakeEngine())
     assert not (project / ".eca").exists()
     assert load_state(project) is None
 
@@ -119,7 +120,7 @@ def test_failure_mid_copy_still_records_what_was_copied(
 
     monkeypatch.setattr(apply_mod, "_copy_file", flaky_copy)
     with pytest.raises(OSError):
-        apply_profile(project, home, "ambitious")
+        apply_profile(project, home, "ambitious", FakeEngine())
     state = load_state(project)
     assert state is not None
     assert state.rules == (".eca/rules/scope.md",)

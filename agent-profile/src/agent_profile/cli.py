@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from plumbum import LocalPath, cli, local
 
 from agent_profile.apply import apply_profile
+from agent_profile.engine import NpxSkillsEngine, SkillsEngine
 from agent_profile.errors import CLIError
 from agent_profile.profile import default_home, load_profile
 from agent_profile.state import ProfileState, load_state
@@ -17,6 +18,9 @@ class AgentProfile(cli.Application):
 
     PROGNAME = "agent-profile"
     VERSION = "0.1.0"
+
+    engine: SkillsEngine = NpxSkillsEngine()
+    """Class attribute so tests can swap in a fake."""
 
     _project: LocalPath | None = None
 
@@ -48,7 +52,7 @@ class AgentProfile(cli.Application):
             return 1
         if len(args) > 1:
             raise CLIError(f"expected one profile name, got {len(args)}: {' '.join(args)}")
-        state = apply_profile(self.project, self.home, args[0])
+        state = apply_profile(self.project, self.home, args[0], self.engine)
         print(f"activated profile {state.profile} in {self.project}")
         _print_state(state)
         return 0

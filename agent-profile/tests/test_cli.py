@@ -1,4 +1,5 @@
 import pytest
+from conftest import FakeEngine
 from plumbum import LocalPath, local
 
 from agent_profile import main
@@ -107,6 +108,25 @@ def test_apply_set_then_status(
     out = capsys.readouterr().out
     assert "active profile: ambitious" in out
     assert ".eca/rules/scope.md" in out
+
+
+def test_apply_installs_skills_through_the_engine(
+    tmp: LocalPath, capsys: pytest.CaptureFixture[str], fake_cli_engine: FakeEngine
+) -> None:
+    home = _home_with(tmp, "demo", "owner/repo@alpha\n")
+    fake_cli_engine.installs = {"owner/repo@alpha": ["alpha"]}
+    assert run(tmp, "--home", str(home), "demo") == 0
+    assert fake_cli_engine.calls == [("owner/repo@alpha", tmp)]
+    assert "alpha" in capsys.readouterr().out
+
+
+def test_apply_engine_failure_exits_2(
+    tmp: LocalPath, capsys: pytest.CaptureFixture[str], fake_cli_engine: FakeEngine
+) -> None:
+    home = _home_with(tmp, "demo", "owner/repo\n")
+    fake_cli_engine.fail_on = "owner/repo"
+    assert run(tmp, "--home", str(home), "demo") == 2
+    assert "owner/repo" in capsys.readouterr().err
 
 
 def test_apply_unknown_set_exits_2(

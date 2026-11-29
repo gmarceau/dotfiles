@@ -27,8 +27,9 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-addopts = "-p no:cacheprovider"
+addopts = "-p no:cacheprovider -m 'not live'"
 testpaths = ["tests"]
+markers = ["live: hits the network and npx; run manually with `task live`"]
 
 [tool.mypy]
 strict = true

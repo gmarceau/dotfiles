@@ -6,6 +6,11 @@ tasks:
     cmds:
       - uv run pytest
 
+  live:
+    desc: Smoke test against real npx + GitHub (network)
+    cmds:
+      - uv run pytest -m live
+
   typecheck:
     desc: mypy --strict over src and tests
     cmds:

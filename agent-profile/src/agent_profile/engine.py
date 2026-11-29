@@ -10,6 +10,7 @@ from plumbum import FG, LocalPath, local
 from plumbum.commands.processes import ProcessExecutionError
 
 from agent_profile.errors import EngineError
+from agent_profile.profile import classify
 
 SKILLS_DIR = (".agents", "skills")
 
@@ -42,9 +43,23 @@ class NpxSkillsEngine:
 
     def command(self, source: str) -> list[str]:
         # `-a amp` = project scope, flat into .agents/skills/ (read by ECA and OpenCode).
-        return ["npx", "-y", "agent-skills-cli", "add", source, "-a", "amp", "-y"]
+        return ["npx", "-y", "agent-skills-cli", "add", *_source_args(source), "-a", "amp", "-y"]
 
     def install(self, source: str, cwd: LocalPath) -> tuple[str, ...]:
         before = _skill_dirs(cwd)
         self.runner(self.command(source), cwd, {"DISABLE_TELEMETRY": "1"})
-        return tuple(sorted(_skill_dirs(cwd) - before))
+        created = tuple(sorted(_skill_dirs(cwd) - before))
+        if not created:
+            # v1.2.0 exits 0 even when the clone fails or the skill does not exist.
+            raise EngineError(f"{source} installed no new skill (see output above)")
+        return created
+
+
+def _source_args(source: str) -> list[str]:
+    """v1.2.0 resolves `owner/repo` through the marketplace first (a live test got
+    an unrelated skill) and reads `owner/repo@skill` as a repo name, so GitHub
+    shorthand becomes a full URL plus `-s <skill>`. Other forms pass through."""
+    if classify(source) != "github":
+        return [source]
+    repo, _, skill = source.partition("@")
+    return [f"https://github.com/{repo}", *(["-s", skill] if skill else [])]
