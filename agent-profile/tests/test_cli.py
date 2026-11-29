@@ -93,7 +93,40 @@ def test_default_home_ships_with_the_repo() -> None:
     assert (default_home() / "pyproject.toml").exists()
 
 
-@pytest.mark.parametrize("args", [("off",), ("ambitious",)])
+def test_apply_set_then_status(
+    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = _home_with(tmp, "ambitious", "owner/repo\n")
+    (home / "rules" / "ambitious").mkdir()
+    (home / "rules" / "ambitious" / "scope.md").write("Go big.\n")
+    project = tmp / "project"
+    project.mkdir()
+    assert run(project, "--home", str(home), "ambitious") == 0
+    assert ".eca/rules/scope.md" in capsys.readouterr().out
+    assert run(project, "status") == 0
+    out = capsys.readouterr().out
+    assert "active profile: ambitious" in out
+    assert ".eca/rules/scope.md" in out
+
+
+def test_apply_unknown_set_exits_2(
+    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = _home_with(tmp, "ambitious", "owner/repo\n")
+    assert run(tmp, "--home", str(home), "nope") == 2
+    assert "available: ambitious" in capsys.readouterr().err
+
+
+def test_seeded_sets_validate_and_have_rules() -> None:
+    from agent_profile.profile import default_home, load_profile
+
+    home = default_home()
+    for name in ("conservative", "ambitious"):
+        assert load_profile(home, name).entries
+        assert list((home / "rules" / name).glob("*.md"))
+
+
+@pytest.mark.parametrize("args", [("off",)])
 def test_unimplemented_commands_exit_2(
     tmp: LocalPath, args: tuple[str, ...], capsys: pytest.CaptureFixture[str]
 ) -> None:

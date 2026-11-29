@@ -5,7 +5,7 @@ Per-project switcher for sets of agent skills and ECA rules, built on
 
 ```sh
 agent-profile status            # which set is active in this project
-agent-profile <set>             # activate a set (not implemented yet)
+agent-profile <set>             # activate a set (rules so far; skills install is next)
 agent-profile off               # remove exactly what the set installed (not implemented yet)
 agent-profile validate <set>    # parse and check a profile definition
 agent-profile -C <dir> status   # operate on another project
@@ -24,6 +24,13 @@ owner/repo#ref              # a branch or tag
 npm:@scope/pkg@1.2.3        # npm package
 https://gitlab.com/org/repo # any https or git@ URL
 ```
+
+## Rules
+
+`rules/<set>/*.md` are ECA rules, copied into `<project>/.eca/rules/` when the
+set is activated (a set without a rules dir just has no rules). If a file of
+the same name already exists there, nothing is copied. Only one set can be
+active per project; run `agent-profile off` before switching.
 
 Profiles and rules are read from `--home` (or `$AGENT_PROFILE_HOME`), which
 defaults to this directory.

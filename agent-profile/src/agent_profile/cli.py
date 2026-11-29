@@ -3,9 +3,10 @@ from collections.abc import Sequence
 
 from plumbum import LocalPath, cli, local
 
+from agent_profile.apply import apply_profile
 from agent_profile.errors import CLIError
 from agent_profile.profile import default_home, load_profile
-from agent_profile.state import load_state
+from agent_profile.state import ProfileState, load_state
 
 
 class AgentProfile(cli.Application):
@@ -47,7 +48,15 @@ class AgentProfile(cli.Application):
             return 1
         if len(args) > 1:
             raise CLIError(f"expected one profile name, got {len(args)}: {' '.join(args)}")
-        raise CLIError(f"applying profile {args[0]!r} is not implemented yet")
+        state = apply_profile(self.project, self.home, args[0])
+        print(f"activated profile {state.profile} in {self.project}")
+        _print_state(state)
+        return 0
+
+
+def _print_state(state: ProfileState) -> None:
+    for label, items in (("skills", state.skills), ("rules", state.rules)):
+        print(f"{label}:" + "".join(f"\n  {i}" for i in items) if items else f"{label}: none")
 
 
 def _root(sub: cli.Application) -> AgentProfile:
@@ -66,8 +75,7 @@ class Status(cli.Application):
             print("no profile active")
             return 0
         print(f"active profile: {state.profile}")
-        print("skills:" + "".join(f"\n  {s}" for s in state.skills) if state.skills else "skills: none")
-        print("rules:" + "".join(f"\n  {r}" for r in state.rules) if state.rules else "rules: none")
+        _print_state(state)
         return 0
 
 
