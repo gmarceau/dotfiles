@@ -3,7 +3,7 @@
 Everything that can fail cheaply (profile parsing, rule conflicts) is checked
 before the project is touched. Once work starts, the state file is written in
 a `finally`, so it always lists exactly what was created, even after a partial
-failure; `agent-profile off` relies on that.
+failure; `agent-profile off` (revert_profile) relies on that.
 """
 
 import shutil
@@ -13,7 +13,7 @@ from plumbum import LocalPath
 from agent_profile.engine import SKILLS_DIR, SkillsEngine
 from agent_profile.errors import EngineError, SyncError
 from agent_profile.profile import load_profile
-from agent_profile.state import ProfileState, load_state, save_state
+from agent_profile.state import STATE_FILE, ProfileState, load_state, save_state
 
 RULES_DIR = (".eca", "rules")
 
@@ -82,3 +82,39 @@ def apply_profile(
         )
         save_state(project, state)
     return state
+
+
+def _rm_tree(path: LocalPath) -> None:
+    if path.exists():
+        shutil.rmtree(path)
+
+
+def _rm_file(path: LocalPath) -> None:
+    if path.exists():
+        path.delete()
+
+
+def _rm_empty_dir(path: LocalPath) -> None:
+    """Remove only if empty, so decoys in tool-created dirs stay put."""
+    if path.is_dir() and not path.list():
+        path.delete()
+
+
+def _depth_first(rel: str) -> tuple[int, str]:
+    return -rel.count("/"), rel
+
+
+def revert_profile(project: LocalPath, state: ProfileState) -> None:
+    """Delete exactly what `state` says agent-profile created; nothing else.
+
+    Skill dirs and rule files are removed first; each recorded dir is then
+    removed only if left empty, deepest first, so shared parents survive a
+    decoy. The state file goes last, after everything it names is dealt with.
+    """
+    for name in state.skills:
+        _rm_tree(project.join(*SKILLS_DIR) / name)
+    for path in state.rules:
+        _rm_file(project / path)
+    for prefix in sorted(state.created_dirs, key=_depth_first):
+        _rm_empty_dir(project / prefix)
+    (project / STATE_FILE).delete()

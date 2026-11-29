@@ -6,7 +6,7 @@ Per-project switcher for sets of agent skills and ECA rules, built on
 ```sh
 agent-profile status            # which set is active in this project
 agent-profile <set>             # install a set's skills and rules into the project
-agent-profile off               # remove exactly what the set installed (not implemented yet)
+agent-profile off               # remove exactly what the set installed
 agent-profile validate <set>    # parse and check a profile definition
 agent-profile -C <dir> status   # operate on another project
 ```

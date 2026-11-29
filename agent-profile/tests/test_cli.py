@@ -144,11 +144,3 @@ def test_seeded_sets_validate_and_have_rules() -> None:
     for name in ("conservative", "ambitious"):
         assert load_profile(home, name).entries
         assert list((home / "rules" / name).glob("*.md"))
-
-
-@pytest.mark.parametrize("args", [("off",)])
-def test_unimplemented_commands_exit_2(
-    tmp: LocalPath, args: tuple[str, ...], capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert run(tmp, *args) == 2
-    assert "not implemented" in capsys.readouterr().err

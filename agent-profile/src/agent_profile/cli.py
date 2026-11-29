@@ -3,7 +3,7 @@ from collections.abc import Sequence
 
 from plumbum import LocalPath, cli, local
 
-from agent_profile.apply import apply_profile
+from agent_profile.apply import apply_profile, revert_profile
 from agent_profile.engine import NpxSkillsEngine, SkillsEngine
 from agent_profile.errors import CLIError
 from agent_profile.profile import default_home, load_profile
@@ -88,7 +88,14 @@ class Off(cli.Application):
     """Remove exactly what the active profile installed"""
 
     def main(self) -> int:
-        raise CLIError("off is not implemented yet")
+        project = _root(self).project
+        state = load_state(project)
+        if state is None:
+            print("no profile active")
+            return 0
+        revert_profile(project, state)
+        print(f"removed profile {state.profile} from {project}")
+        return 0
 
 
 @AgentProfile.subcommand("validate")
