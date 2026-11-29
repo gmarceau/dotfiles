@@ -1,0 +1,18 @@
+version: "3"
+
+tasks:
+  test:
+    desc: Run the test suite
+    cmds:
+      - uv run pytest
+
+  typecheck:
+    desc: mypy --strict over src and tests
+    cmds:
+      - uv run mypy
+
+  check:
+    desc: Everything that must be green before handing off
+    cmds:
+      - task: test
+      - task: typecheck
