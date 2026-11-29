@@ -283,18 +283,31 @@ proceed."
   "d" #'fzf-find-file-in-dir
   "b" #'fzf-switch-buffer)
 
-(defvar-keymap review-map
-  :doc "Keys to review agent-generated changes: diff-hl hunks and hunk-notes."
-  "n" #'diff-hl-next-hunk
-  "p" #'diff-hl-previous-hunk
-  "h" #'diff-hl-show-hunk
-  "r" #'diff-hl-revert-hunk
-  "s" #'diff-hl-stage-current-hunk
+;; What the diff-hl fringe bars are measured against.  After an agent
+;; commits, point the bars at the pre-agent revision and they keep
+;; showing its changes.  Lowercase acts on this project only; uppercase
+;; (bigger scope) on every repository.
+(defvar-keymap reference-rev-map
+  :doc "diff-hl reference revision: lowercase = this project, uppercase = global."
+  "s" #'diff-hl-set-reference-rev-in-project
+  "S" #'diff-hl-set-reference-rev
+  "r" #'diff-hl-reset-reference-rev-in-project
+  "R" #'diff-hl-reset-reference-rev
+  "v" #'view-mode)             ; C-c v v: view-mode, as before the prefix
+
+;; The `C-c ,' prefix hunk-notes' own buffers use; elsewhere it starts a
+;; review (inside a review buffer the review menu wins).  The secondary
+;; entry points live one level down on `o': the git range, any diff
+;; buffer, and magit's commit/range.
+(defvar-keymap hunk-notes-entry-map
+  :doc "Start a hunk-notes review."
   "w" #'hunk-notes-git-review-working-copy
+  "r" #'hunk-notes-git-review-revision
   "m" #'hunk-notes-magit-review-current
-  "l" #'hunk-notes-list-comments
-  "y" #'hunk-notes-copy-prompt
-  "a" #'hunk-notes-send-prompt-to-agent)
+  "o r" #'hunk-notes-git-review-range
+  "o d" #'hunk-notes-current-diff-buffer
+  "o m" #'hunk-notes-magit-review-commit
+  "o M" #'hunk-notes-magit-review-range)
 
 (defvar-keymap personal-map
   "w" #'agent-shell-send-dwim
@@ -319,7 +332,7 @@ proceed."
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode
-  "v" #'view-mode
+  "v" reference-rev-map
   "y" (lambda () (interactive) (flyspell-mode) (flyspell-buffer))
   "<up>" #'up-list-backward-sexp
   "<down>" #'up-list-pop
@@ -330,10 +343,9 @@ proceed."
   "C-h" #'highlight-regexp
   "c" #'calculator
   "n" #'flycheck-next-error
-  "," #'lsp-find-references
   "f z" fzf-map
   "f j" #'jump-to-code
-  "g" review-map)
+  "," hunk-notes-entry-map)
 (keymap-global-set "C-c" personal-map)
 
                                         ;(define-key ghostel-mode-map "l", 'ghostel-clear)

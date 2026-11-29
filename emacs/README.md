@@ -215,10 +215,10 @@ To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 | `C-c n` | flycheck-next-error | `C-c o` | occur |
 | `C-c q` / `C-c C-q` | unfill / fill-region | | |
 | `C-c r` | revert buffer, no questions | `C-c t` | auto-revert-tail-mode |
-| `C-c v` | view-mode | `C-c w` | agent-shell-send-dwim |
+| `C-c v v` | view-mode (rest of `C-c v`: reference revisions, see below) | `C-c w` | agent-shell-send-dwim |
 | `C-c y` | flyspell buffer | `C-c 0` | insert console log line |
 | `C-c h` / `C-c C-h` | highlight phrase / regexp | `C-c k` | Claude Code prefix |
-| `C-c ,` | lsp-find-references | `C-c C-p` | compile |
+| `C-c ,` | hunk-notes review entry points (`w`/`r`/`m`; more on `o`) | `C-c C-p` | compile |
 | `C-c -` / `C-c =` | text scale down / up | `C-c TAB` | set tab width (prefix arg) |
 | `C-c <up>` / `C-c <down>` | up-list (pushes) / pop back | | |
 | `C-c m b` | bind last macro to a key (session; `C-x C-k b`) | `C-c m d` | global-unset-key |
@@ -232,7 +232,7 @@ To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 | `C-c f b` | browse-url-at-point | `C-c f d` | find-name-dired |
 | `C-c f j` | jump-to-code | `C-c f z f/d/b` | fzf / fzf in dir / fzf buffer |
 
-`C-c g` — reviewing agent-generated changes: see
+`C-c ,`, `C-c v` — reviewing agent-generated changes: see
 [Reviewing agent-generated changes](#reviewing-agent-generated-changes).
 
 ### Global
@@ -260,14 +260,38 @@ lets you annotate the diff — magit's included — with inline comments; and
 one command hands all comments to the agent as a single Markdown prompt in
 its chat (ECA by default).
 
-### `C-c g` — entry points
+### Entry points
 
-| Key | Command | Key | Command |
-|---|---|---|---|
-| `C-c g n` / `C-c g p` | next / previous changed hunk (fringe bars in file buffers) | `C-c g h` | popup of the hunk at point |
-| `C-c g r` / `C-c g s` | revert / stage the hunk at point | `C-c g w` | review the working copy in a hunk-notes buffer |
-| `C-c g m` | start (or resume) hunk-notes in the current magit diff buffer | `C-c g l` | list the review comments |
-| `C-c g y` | copy the review prompt | `C-c g a` | send the review prompt to an agent (default: ECA) |
+diff-hl's own keys, active in every file buffer (and repeatable —
+`C-x v ] ] ]`):
+
+| Key | Command |
+|---|---|
+| `C-x v ]` / `C-x v [` | next / previous changed hunk |
+| `C-x v *` | popup of the hunk at point (or click a fringe bar) |
+| `C-x v n` | revert the hunk at point |
+| `C-x v S` | stage the hunk at point |
+
+Start a review with hunk-notes — the same `C-c ,` prefix its review
+buffers use (inside a review buffer, the review menu wins):
+
+| Key | Command |
+|---|---|
+| `C-c , w` | review the working copy in a hunk-notes buffer |
+| `C-c , r` | review any git revision |
+| `C-c , m` | start (or resume) hunk-notes in the current magit diff/status buffer |
+| `C-c , o r` | review a git range (`base..target`, e.g. an agent's whole branch) |
+| `C-c , o d` | review the diff buffer you are in (any unified diff) |
+| `C-c , o m` / `C-c , o M` | magit: the commit at point / a range |
+| `C-c , c` (magit-status only) | open the diff at point in a review buffer and comment on its first hunk: a commit line reviews that commit, a file under Staged/Unstaged reviews that file since HEAD, the Unstaged header reviews the working copy |
+
+Point the fringe bars at a revision — after an agent commits, `C-c v s`
+keeps the bars showing its changes:
+
+| Key | Command |
+|---|---|
+| `C-c v s` / `C-c v r` | set / reset the reference revision in this project |
+| `C-c v S` / `C-c v R` | set / reset it globally (every repository) |
 
 ### In a review buffer (`hunk-notes-mode`, magit diffs included)
 
@@ -288,10 +312,14 @@ its chat (ECA by default).
 - **diff-hl** marks uncommitted changes with fringe bars in every visited
   file (flycheck moved to the right fringe); highlighting, LSP and the rest
   stay untouched. Bars cover uncommitted changes; after an agent commits,
-  point them at any revision with `M-x diff-hl-set-reference-rev`.
+  point them at any revision with `C-c v s`
+  (`diff-hl-set-reference-rev-in-project`).
 - **hunk-notes** keeps the comments, persisted locally per diff. Magit and
   other diff buffers start annotatable automatically; sending the prompt
-  opens the ECA chat if none is open.
+  opens the ECA chat if none is open. `C-c , c` in magit-status opens the
+  review for the commit or file at point and goes straight to the comment
+  prompt; the per-file reviews it opens are kept under
+  `~/.emacs.d/hunk-notes/reviews/`, separate from the working-copy one.
 
 ## For an agent setting up another machine (e.g. the work laptop)
 
