@@ -102,6 +102,9 @@
   (keymap-set eca-chat-mode-map "C-c C-S-l" #'eca-chat-compact)
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
   (keymap-set eca-chat-mode-map "C-c C-!" #'eca-chat-run-shell-command)
+  ;; C-c C-p runs compile like everywhere else; eca-chat-repeat-prompt
+  ;; is redundant with M-p history.
+  (keymap-set eca-chat-mode-map "C-c C-p" #'compile)
   ;; Prompt history on M-p/M-n; unbind eca's C-up/C-down so they fall
   ;; through to their usual scrolling bindings.
   (keymap-set eca-chat-mode-map "M-p" #'eca-chat--key-pressed-previous-prompt-history)
