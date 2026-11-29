@@ -256,13 +256,35 @@ separate from the working-copy review's (`git-working-copy')."
      :target-revision "working-copy"
      :diff-id (format "git-file:%s" rel))))
 
+(defun my/hunk-notes--require-commit-patches (rev)
+  "Signal a user-error unless REV's patch has at least one hunk.
+`git show --format=fuller --stat --patch' emits no patch for merge
+and empty commits, so reviewing one would pop up a buffer holding
+only the commit message and then error at the first hunk, leaving
+that useless buffer behind.  Check `git show --format= --patch'
+for a hunk header before anything opens."
+  (require 'magit)                     ; magit-git-insert
+  (unless (with-temp-buffer
+            (magit-git-insert "show" "--format=" "--patch" rev)
+            (goto-char (point-min))
+            (re-search-forward "^@@" nil t))
+    (user-error "No changes to review in %s" rev)))
+
 (defun my/hunk-notes-review-and-comment (buf)
   "In review buffer BUF, jump to the first hunk and comment on it.
 The tail of the magit-status comment command: point goes to the
 first changed line, then `hunk-notes-comment-dwim' reads the
-comment body, as `C-c , c' does in a review buffer."
+comment body, as `C-c , c' does in a review buffer.
+
+A review with no hunks (a clean working copy, or a commit that
+slipped past the pre-check) is killed again rather than left
+behind the \"No changed lines in this diff\" error."
   (with-current-buffer buf
-    (my/hunk-notes--goto-first-hunk-line)
+    (condition-case err
+        (my/hunk-notes--goto-first-hunk-line)
+      (user-error
+       (kill-buffer buf)
+       (signal (car err) (cdr err))))
     (call-interactively #'hunk-notes-comment-dwim)))
 
 (defun my/hunk-notes-comment-from-magit-status ()
@@ -275,26 +297,32 @@ changes, open a review of that file's changes since HEAD, at its
 first hunk; on the Unstaged section header, review the working
 copy.
 
-Errors: an untracked file cannot be diffed yet — \"Untracked file:
-stage it first, then comment\".  Point on the Staged section
-header errors (\"Point is not on a staged file\"): a header is not
-a file, so comment on the files under it; only the Unstaged
-header reviews the whole working copy.  Anywhere else, \"Point is
-not on a commit or a changed file\"."
+Errors: a merge or empty commit has no hunks to comment on —
+\"No changes to review in <rev>\" before anything opens.  An
+untracked file cannot be diffed yet — \"Untracked file: stage it
+first, then comment\".  Point on the Staged section header errors
+(\"Point is not on a staged file\"): a header is not a file, so
+comment on the files under it; only the Unstaged header reviews
+the whole working copy.  Anywhere else, \"Point is not on a
+commit or a changed file\"."
   (interactive)
   (let* ((section (magit-current-section))
          (buf (cond
                ((magit-commit-at-point)
+                (my/hunk-notes--require-commit-patches
+                 (magit-commit-at-point))
                 (hunk-notes-magit-review-current))
                ;; A file or hunk inside an expanded commit in the log:
                ;; review the commit it belongs to (magit-diff--dwim's
                ;; parent-chain idiom).
                ((and section (magit-section-match [file commit] section))
-                (hunk-notes-git-review-revision
-                 (oref (oref section parent) value)))
+                (let ((rev (oref (oref section parent) value)))
+                  (my/hunk-notes--require-commit-patches rev)
+                  (hunk-notes-git-review-revision rev)))
                ((and section (magit-section-match [hunk file commit] section))
-                (hunk-notes-git-review-revision
-                 (oref (oref (oref section parent) parent) value)))
+                (let ((rev (oref (oref (oref section parent) parent) value)))
+                  (my/hunk-notes--require-commit-patches rev)
+                  (hunk-notes-git-review-revision rev)))
                ((magit-section-match [* untracked])
                 (user-error "Untracked file: stage it first, then comment"))
                ((magit-section-match [* unstaged])
