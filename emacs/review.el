@@ -86,6 +86,94 @@ argument into the buffer name and the diff-id."
 (advice-add 'hunk-notes-git-review-range :around
             #'my/hunk-notes-git-review-range--canonicalize)
 
+;; The auto-enable trap: RET on a commit keys hunk-notes in magit's own
+;; revision buffer as "magit:<buffer-name>", a per-buffer key that goes
+;; stale when magit reuses the buffer for another commit — while C-c , m
+;; keys the same commit as "git-revision:<sha>".  Rewrite the inferred
+;; metadata wherever a git key is derivable, so RET and the review
+;; commands share one island of comments: a single-revision buffer joins
+;; git-revision, an explicit X..Y diff joins git-range, and a
+;; working-tree-vs-HEAD diff joins the working-copy review.  Anything
+;; else (unstaged, staged, a diff against an arbitrary base) keeps
+;; hunk-notes' own magit:<buffer> metadata.
+(defun my/hunk-notes--magit-git-metadata (plist)
+  "Return git-keyed review metadata for this magit buffer, or nil.
+PLIST is hunk-notes' inferred metadata; :repo-root and
+:preserve-major-mode carry over so magit's buffer stays magit's.
+Nil means no git key is derivable — keep PLIST as is."
+  (let* ((common (list :repo-root (plist-get plist :repo-root)
+                       :backend 'git
+                       :preserve-major-mode t))
+         (diff-range (and (derived-mode-p 'magit-diff-mode)
+                          magit-buffer-diff-range
+                          (not (equal magit-buffer-diff-typearg "--no-index"))
+                          (not (equal magit-buffer-diff-typearg "--cached"))
+                          (not (member "-R" magit-buffer-diff-args))
+                          magit-buffer-diff-range)))
+    (cond
+     ;; A revision buffer (RET on a commit): one commit.
+     ((and (derived-mode-p 'magit-revision-mode)
+           magit-buffer-revision)
+      (let ((rev (my/hunk-notes-canonical-rev magit-buffer-revision)))
+        (append common
+                (list :target-revision rev
+                      :diff-id (format "git-revision:%s" rev)))))
+     ;; A range diff (X..Y, or X...Y via its merge base).
+     ((and diff-range
+           (string-match magit-range-re diff-range)
+           (magit-split-range diff-range))
+      (let* ((pair (magit-split-range diff-range))
+             (base (my/hunk-notes-canonical-rev (car pair)))
+             (target (my/hunk-notes-canonical-rev (cdr pair))))
+        (append common
+                (list :base-revision base
+                      :target-revision target
+                      :diff-id (format "git-range:%s..%s" base target)))))
+     ;; A single-revision diff naming HEAD: the working tree vs HEAD,
+     ;; the same relation the C-c , w review shows.
+     ((and diff-range
+           (not (string-match magit-range-re diff-range))
+           (equal (my/hunk-notes-canonical-rev diff-range)
+                  (my/hunk-notes-canonical-rev "HEAD")))
+      (append common
+              (list :base-revision "HEAD"
+                    :target-revision "working-copy"
+                    :diff-id "git-working-copy"))))))
+
+(defun my/hunk-notes--infer-auto-metadata--git-keys (fn context)
+  "Advice: key magit diff/revision buffers with the git storage keys.
+FN is `hunk-notes--infer-auto-metadata' with its CONTEXT; call it,
+then, when CONTEXT is magit and a git key is derivable here,
+replace the magit:<buffer-name> metadata with the git-keyed
+revision, range or working-copy metadata."
+  (let ((plist (funcall fn context)))
+    (if (and (eq context 'magit) (derived-mode-p 'magit-mode))
+        (or (my/hunk-notes--magit-git-metadata plist) plist)
+      plist)))
+
+(advice-add 'hunk-notes--infer-auto-metadata :around
+            #'my/hunk-notes--infer-auto-metadata--git-keys)
+
+;; Timing: hunk-notes registers its auto-enable on magit's mode hooks,
+;; which run before magit sets the buffer's revision/range locals, so
+;; the inferred metadata cannot see what the buffer reviews (and the
+;; original metadata's rev is always nil).  Re-register the check on
+;; `magit-setup-buffer-hook', which runs after those locals are set —
+;; and again when magit reuses a buffer for another commit, re-keying
+;; the review instead of leaving the stale one — restricted to the same
+;; diff/revision modes hunk-notes' own hooks covered.
+(defun my/hunk-notes--maybe-auto-enable-magit ()
+  "Run `hunk-notes--maybe-auto-enable' once magit set up the buffer.
+Restricted to the diff/revision modes whose mode hooks hunk-notes
+uses itself; status, log and the other magit buffers stay plain."
+  (when (derived-mode-p 'magit-diff-mode 'magit-revision-mode)
+    (hunk-notes--maybe-auto-enable)))
+
+(with-eval-after-load 'magit
+  (remove-hook 'magit-diff-mode-hook #'hunk-notes--maybe-auto-enable)
+  (remove-hook 'magit-revision-mode-hook #'hunk-notes--maybe-auto-enable)
+  (add-hook 'magit-setup-buffer-hook #'my/hunk-notes--maybe-auto-enable-magit))
+
 (defun my/hunk-notes-ensure-eca-chat (agent _prompt)
   "Open or create the session's ECA chat, before the review goes to AGENT."
   (when (eq agent hunk-notes-default-agent)
