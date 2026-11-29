@@ -15,7 +15,7 @@
  '(compilation-ask-about-save nil nil nil "Save all buffers without asking.")
  '(compilation-message-face 'default)
  '(compilation-scroll-output 'first-error)
- '(compile-command "tg plan")
+ '(compile-command "bd list")
  '(confirm-kill-emacs 'y-or-n-p)
  '(create-lockfiles nil)
  '(custom-enabled-themes '(tango-dark))
