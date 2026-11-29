@@ -36,7 +36,7 @@
   :doc "Start a hunk-notes review."
   "w" #'my/hunk-notes-review-working-copy
   "r" #'hunk-notes-git-review-revision
-  "m" #'hunk-notes-magit-review-current
+  "m" #'my/hunk-notes-magit-review-current
   "o f" #'my/hunk-notes-review-file-since-head
   "o r" #'hunk-notes-git-review-range
   "o d" #'hunk-notes-current-diff-buffer
@@ -51,6 +51,30 @@
 (use-package hunk-notes
   :vc (:url "https://github.com/ArthurHeymans/emacs-hunk-notes" :rev :newest)
   :demand t)
+
+;; Guard: hunk-notes' review buffers are diff-mode, so C-c , m falls
+;; through hunk-notes' own menu (which has no "m") to the entry map's
+;; `hunk-notes-magit-review-current' — whose diff-mode branch then
+;; re-keys the CURRENT buffer to magit:<buffer-name>: the comments
+;; vanish from the buffer and auto-save orphans the old storage file.
+;; Shadow "m" in hunk-notes' own map with a wrapper that errors in
+;; review buffers, and route the entry map's "m" through the same
+;; wrapper; from magit-status (no hunk-notes-mode there) it still
+;; delegates to the real review.  C-c , o m opens a fresh buffer and
+;; was always safe.
+(defun my/hunk-notes-magit-review-current ()
+  "Start (or resume) a hunk-notes review for the magit buffer at point.
+In a review buffer — a diff-mode buffer with hunk-notes already
+on — error instead: re-running the magit review would re-key the
+current review to magit:<buffer-name> and orphan its comments.
+C-c , w reviews the working copy; C-c , o m another revision."
+  (interactive)
+  (if (and (derived-mode-p 'diff-mode) hunk-notes-mode)
+      (user-error "Already in a review buffer — C-c , w to review the working copy, C-c , o m for another revision")
+    (hunk-notes-magit-review-current)))
+
+(with-eval-after-load 'hunk-notes
+  (keymap-set hunk-notes-mode-map "C-c , m" #'my/hunk-notes-magit-review-current))
 
 ;; Storage keys are per spelling: git-revision:abc123,
 ;; git-revision:<full-sha> and git-revision:HEAD are up to three files
