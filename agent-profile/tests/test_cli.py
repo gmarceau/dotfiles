@@ -51,7 +51,49 @@ def test_status_defaults_to_cwd(
     assert "conservative" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("args", [("off",), ("validate", "x"), ("ambitious",)])
+def _home_with(tmp: LocalPath, name: str, text: str) -> LocalPath:
+    home = tmp / "home"
+    (home / "profiles").mkdir()
+    (home / "profiles" / f"{name}.profile").write(text)
+    return home
+
+
+def test_validate_prints_parsed_entries(
+    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = _home_with(tmp, "ambitious", "# skills\nowner/repo@skill\nnpm:@co/pack\n")
+    assert run(tmp, "--home", str(home), "validate", "ambitious") == 0
+    out = capsys.readouterr().out
+    assert "ambitious" in out
+    assert "owner/repo@skill" in out and "github" in out
+    assert "npm:@co/pack" in out and "npm" in out
+
+
+def test_validate_bad_profile_exits_2(
+    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = _home_with(tmp, "broken", "owner/repo\nnot a source\n")
+    assert run(tmp, "--home", str(home), "validate", "broken") == 2
+    assert "line 2" in capsys.readouterr().err
+
+
+def test_home_from_environment(
+    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = _home_with(tmp, "envset", "owner/repo\n")
+    # plumbum reads switch envnames from local.env, not os.environ
+    with local.env(AGENT_PROFILE_HOME=str(home)):
+        assert run(tmp, "validate", "envset") == 0
+    assert "owner/repo" in capsys.readouterr().out
+
+
+def test_default_home_ships_with_the_repo() -> None:
+    from agent_profile.profile import default_home
+
+    assert (default_home() / "pyproject.toml").exists()
+
+
+@pytest.mark.parametrize("args", [("off",), ("ambitious",)])
 def test_unimplemented_commands_exit_2(
     tmp: LocalPath, args: tuple[str, ...], capsys: pytest.CaptureFixture[str]
 ) -> None:
