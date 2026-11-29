@@ -188,21 +188,29 @@ revision, range or working-copy metadata."
 ;; which run before magit sets the buffer's revision/range locals, so
 ;; the inferred metadata cannot see what the buffer reviews (and the
 ;; original metadata's rev is always nil).  Re-register the check on
-;; `magit-setup-buffer-hook', which runs after those locals are set —
-;; and again when magit reuses a buffer for another commit, re-keying
-;; the review instead of leaving the stale one — restricted to the same
-;; diff/revision modes hunk-notes' own hooks covered.
-(defun my/hunk-notes--maybe-auto-enable-magit ()
-  "Run `hunk-notes--maybe-auto-enable' once magit set up the buffer.
+;; `magit-refresh-buffer-hook', which runs once the locals are set and
+;; the diff is inserted.  `magit-setup-buffer-hook' (the earlier
+;; choice) also sees the locals, but runs on the still-empty buffer
+;; between display and refresh: comments rendered against nothing, and
+;; the enable message landed mid-construction, just before the NS
+;; redisplay freeze of 2026-11-29.  Reusing a buffer for another commit
+;; re-runs the major mode, which turns hunk-notes-mode off, so the next
+;; refresh re-keys the review instead of leaving the stale one.  Later
+;; refreshes (g) erase the overlays with the text; re-render them.
+;; Restricted to the diff/revision modes hunk-notes' own hooks covered.
+(defun my/hunk-notes--magit-refresh ()
+  "Enable hunk-notes in a freshly refreshed magit diff, or re-render it.
 Restricted to the diff/revision modes whose mode hooks hunk-notes
 uses itself; status, log and the other magit buffers stay plain."
   (when (derived-mode-p 'magit-diff-mode 'magit-revision-mode)
-    (hunk-notes--maybe-auto-enable)))
+    (if hunk-notes-mode
+        (hunk-notes-render-comments)
+      (hunk-notes--maybe-auto-enable))))
 
 (with-eval-after-load 'magit
   (remove-hook 'magit-diff-mode-hook #'hunk-notes--maybe-auto-enable)
   (remove-hook 'magit-revision-mode-hook #'hunk-notes--maybe-auto-enable)
-  (add-hook 'magit-setup-buffer-hook #'my/hunk-notes--maybe-auto-enable-magit))
+  (add-hook 'magit-refresh-buffer-hook #'my/hunk-notes--magit-refresh))
 
 (defun my/hunk-notes-ensure-eca-chat (agent _prompt)
   "Open or create the session's ECA chat, before the review goes to AGENT."

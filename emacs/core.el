@@ -53,6 +53,8 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
   :config (exec-path-from-shell-initialize))
 
 
+;; Temporary tripwire for the NS redisplay freeze; see the file.
+(load "~/dotfiles/emacs/freeze-trace.el" nil t)
 (load "~/dotfiles/emacs/editing.el" nil t)
 (load "~/dotfiles/emacs/review.el" nil t)
 
