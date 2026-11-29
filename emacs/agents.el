@@ -102,6 +102,12 @@
   (keymap-set eca-chat-mode-map "C-c C-S-l" #'eca-chat-compact)
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
   (keymap-set eca-chat-mode-map "C-c C-!" #'eca-chat-run-shell-command)
+  ;; Prompt history on M-p/M-n; unbind eca's C-up/C-down so they fall
+  ;; through to their usual scrolling bindings.
+  (keymap-set eca-chat-mode-map "M-p" #'eca-chat--key-pressed-previous-prompt-history)
+  (keymap-set eca-chat-mode-map "M-n" #'eca-chat--key-pressed-next-prompt-history)
+  (keymap-unset eca-chat-mode-map "C-<up>")
+  (keymap-unset eca-chat-mode-map "C-<down>")
   )
 
 ;; Reviewing agent-generated changes with hunk-notes: inline comments
