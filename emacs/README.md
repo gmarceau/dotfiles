@@ -201,6 +201,10 @@ bin/emacs-config-snapshot > before.txt
 LC_ALL=C diff -a before.txt <(bin/emacs-config-snapshot)
 ```
 
+The snapshot also loads the review libraries (magit, hunk-notes,
+diff-hl), so the review keymaps are covered — magit-status's
+`C-c , c`, the hunk-notes menu, diff-hl's `C-x v` prefix.
+
 To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 (`--batch` alone skips early-init and package activation).
 

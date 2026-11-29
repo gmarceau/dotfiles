@@ -23,7 +23,8 @@
 
 (defvar snapshot-mode-libraries
   '(python js json-mode markdown-mode iedit eca eca-chat cc-mode compile
-           lsp-mode treesit apheleia claude-code monet agent-shell)
+           lsp-mode treesit apheleia claude-code monet agent-shell
+           magit hunk-notes diff-hl)
   "Libraries loaded after the config, to run its `with-eval-after-load' forms.")
 
 (defvar snapshot-volatile-variables
