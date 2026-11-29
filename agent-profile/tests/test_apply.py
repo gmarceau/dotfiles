@@ -3,17 +3,19 @@ from conftest import FakeEngine
 from plumbum import LocalPath
 
 from agent_profile.apply import apply_profile
-from agent_profile.digest import content_hash
 from agent_profile.errors import CLIError, ConfigError, SyncError
 from agent_profile.state import ProfileState, load_state, save_state
+
+SKILLS = (".agents/skills/alpha", ".claude/skills/alpha")
+RULES = (".eca/rules/scope.md", ".eca/rules/tests.md")
 
 
 @pytest.fixture
 def home(tmp: LocalPath) -> LocalPath:
     home = tmp / "home"
     (home / "profiles").mkdir()
-    (home / "profiles" / "ambitious.profile").write("owner/repo\n")
-    (home / "profiles" / "norules.profile").write("owner/repo\n")
+    (home / "profiles" / "ambitious.profile").write("owner/repo@alpha\n")
+    (home / "profiles" / "norules.profile").write("owner/repo@alpha\n")
     (home / "rules" / "ambitious").mkdir()
     (home / "rules" / "ambitious" / "scope.md").write("# Scope\nGo big.\n")
     (home / "rules" / "ambitious" / "tests.md").write("# Tests\nLots.\n")
@@ -35,41 +37,29 @@ def test_copies_rules_into_eca_rules(home: LocalPath, project: LocalPath) -> Non
     assert (rules / "scope.md").read() == "# Scope\nGo big.\n"
 
 
-def test_state_records_copied_rules_and_created_dirs(
+def test_state_records_installed_skills_and_rules(
     home: LocalPath, project: LocalPath
 ) -> None:
     returned = apply_profile(project, home, "ambitious", FakeEngine())
-    assert load_state(project) == returned == ProfileState(
-        profile="ambitious",
-        created_dirs=(".eca", ".eca/rules"),
-        rules=(".eca/rules/scope.md", ".eca/rules/tests.md"),
-        rule_hashes={
-            r: content_hash(project / r) for r in (".eca/rules/scope.md", ".eca/rules/tests.md")
-        },
-    )
+    assert returned is not None
+    assert load_state(project) == returned
+    assert returned.installed == (*SKILLS, *RULES)
 
 
-def test_existing_dirs_are_not_recorded_as_created(
-    home: LocalPath, project: LocalPath
-) -> None:
+def test_into_existing_rules_dir(home: LocalPath, project: LocalPath) -> None:
     (project / ".eca" / "rules").mkdir()
+    (project / ".eca" / "rules" / "mine.md").write("mine\n")
     state = apply_profile(project, home, "ambitious", FakeEngine())
-    assert state.created_dirs == ()
-
-
-def test_only_eca_rules_recorded_when_eca_exists(
-    home: LocalPath, project: LocalPath
-) -> None:
-    (project / ".eca").mkdir()
-    state = apply_profile(project, home, "ambitious", FakeEngine())
-    assert state.created_dirs == (".eca/rules",)
+    assert state is not None
+    assert state.installed == (*SKILLS, *RULES)
 
 
 def test_missing_rules_dir_is_skipped_silently(
     home: LocalPath, project: LocalPath
 ) -> None:
     state = apply_profile(project, home, "norules", FakeEngine())
-    assert state == ProfileState(profile="norules")
+    assert state is not None
+    assert state.installed == SKILLS
     assert not (project / ".eca").exists()
 
 
@@ -87,14 +77,18 @@ def test_conflicting_rule_aborts_with_no_partial_copy(
     assert load_state(project) is None
 
 
-def test_refuses_when_a_profile_is_already_active(
-    home: LocalPath, project: LocalPath
-) -> None:
-    save_state(project, ProfileState(profile="conservative"))
-    with pytest.raises(SyncError) as excinfo:
-        apply_profile(project, home, "ambitious", FakeEngine())
-    assert "conservative" in str(excinfo.value)
-    assert "off" in str(excinfo.value)
+def test_switches_off_the_active_set_first(home: LocalPath, project: LocalPath) -> None:
+    apply_profile(project, home, "norules", FakeEngine())
+    state = apply_profile(project, home, "ambitious", FakeEngine())
+    assert state is not None and state.profile == "ambitious"
+    assert state.installed == (*SKILLS, *RULES)
+
+
+def test_same_set_returns_none_and_touches_nothing(home: LocalPath, project: LocalPath) -> None:
+    save_state(project, ProfileState(profile="ambitious"))
+    engine = FakeEngine()
+    assert apply_profile(project, home, "ambitious", engine) is None
+    assert engine.calls == []
     assert not (project / ".eca").exists()
 
 
@@ -123,12 +117,13 @@ def test_failure_mid_copy_still_records_what_was_copied(
         real_copy(src, dst)
 
     monkeypatch.setattr(apply_mod, "_copy_file", flaky_copy)
-    with pytest.raises(OSError):
+    with pytest.raises(CLIError) as excinfo:
         apply_profile(project, home, "ambitious", FakeEngine())
+    assert "disk full" in str(excinfo.value)
+    assert "agent-profile off" in str(excinfo.value)
     state = load_state(project)
     assert state is not None
-    assert state.rules == (".eca/rules/scope.md",)
-    assert state.created_dirs == (".eca", ".eca/rules")
+    assert state.installed == (*SKILLS, ".eca/rules/scope.md")
 
 
 def test_sync_error_is_a_cli_error() -> None:

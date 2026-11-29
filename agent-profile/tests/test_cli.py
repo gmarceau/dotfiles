@@ -23,8 +23,7 @@ def test_status_with_active_profile(
         tmp,
         ProfileState(
             profile="ambitious",
-            skills=("react-best-practices",),
-            rules=(".eca/rules/tdd.md",),
+            installed=(".agents/skills/react-best-practices", ".eca/rules/tdd.md"),
         ),
     )
     assert run(tmp, "status") == 0
@@ -46,10 +45,10 @@ def test_status_with_corrupt_state_exits_2(
 def test_status_defaults_to_cwd(
     tmp: LocalPath, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    save_state(tmp, ProfileState(profile="conservative"))
+    save_state(tmp, ProfileState(profile="main"))
     with local.cwd(tmp):
         assert main(["agent-profile", "status"]) == 0
-    assert "conservative" in capsys.readouterr().out
+    assert "main" in capsys.readouterr().out
 
 
 def _home_with(tmp: LocalPath, name: str, text: str) -> LocalPath:

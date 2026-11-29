@@ -7,18 +7,14 @@ from agent_profile.errors import CLIError, StateError
 from agent_profile.state import STATE_FILE, ProfileState, load_state, save_state
 
 
-H = "0" * 64
-
-
 def _write(tmp: LocalPath, payload: object) -> None:
     (tmp / STATE_FILE).write(json.dumps(payload))
 
 
 VALID = {
+    "version": 4,
     "profile": "ambitious",
-    "created_dirs": [".agents/skills", ".eca/rules"],
-    "skills": ["react-best-practices"],
-    "rules": [".eca/rules/ambitious-tdd.md"],
+    "installed": [".agents/skills/react", ".claude/skills/react", ".eca/rules/tdd.md"],
 }
 
 
@@ -28,18 +24,16 @@ def test_no_state_file_means_no_profile(tmp: LocalPath) -> None:
 
 def test_loads_valid_state(tmp: LocalPath) -> None:
     _write(tmp, VALID)
-    state = load_state(tmp)
-    assert state == ProfileState(
+    assert load_state(tmp) == ProfileState(
         profile="ambitious",
-        created_dirs=(".agents/skills", ".eca/rules"),
-        skills=("react-best-practices",),
-        rules=(".eca/rules/ambitious-tdd.md",),
+        installed=(".agents/skills/react", ".claude/skills/react", ".eca/rules/tdd.md"),
     )
 
 
 def test_save_then_load_round_trips(tmp: LocalPath) -> None:
-    state = ProfileState(profile="conservative", skills=("a", "b"))
+    state = ProfileState(profile="main", installed=(".agents/skills/a", ".eca/rules/b.md"))
     save_state(tmp, state)
+    assert json.loads((tmp / STATE_FILE).read())["version"] == 4
     assert load_state(tmp) == state
 
 
@@ -54,15 +48,13 @@ def test_state_is_frozen() -> None:
     [
         {**VALID, "unexpected": 1},  # typo'd / unknown key
         {**VALID, "profile": ""},
-        {**VALID, "skills": "not-a-list"},
+        {**VALID, "installed": "not-a-list"},
         {k: v for k, v in VALID.items() if k != "profile"},
-        {**VALID, "rules": ["/etc/passwd"]},  # absolute path
-        {**VALID, "rules": ["../outside.md"]},  # escapes the project
-        {**VALID, "skills": ["nested/skill"]},  # skill names are bare dir names
-        {**VALID, "version": 99},
-        {**VALID, "rule_hashes": {".eca/rules/ambitious-tdd.md": "nothex"}},
-        {**VALID, "rule_hashes": {".eca/rules/unrecorded.md": H}},  # not in rules
-        {**VALID, "skill_hashes": {"unrecorded": H}},  # not in skills
+        {**VALID, "installed": ["/etc/passwd"]},  # absolute path
+        {**VALID, "installed": ["../outside.md"]},  # escapes the project
+        {**VALID, "installed": [".agents/../../outside"]},
+        {**VALID, "installed": ["."]},  # the project itself
+        {**VALID, "installed": [""]},
         ["not", "an", "object"],
     ],
 )
@@ -70,6 +62,19 @@ def test_rejects_malformed_state(tmp: LocalPath, payload: object) -> None:
     _write(tmp, payload)
     with pytest.raises(StateError):
         load_state(tmp)
+
+
+@pytest.mark.parametrize("version", [3, 1, 99, None, "4"])
+def test_rejects_unknown_version_with_cleanup_hint(tmp: LocalPath, version: object) -> None:
+    payload = {**VALID, "version": version}
+    if version is None:
+        del payload["version"]
+    _write(tmp, payload)
+    with pytest.raises(StateError) as excinfo:
+        load_state(tmp)
+    message = str(excinfo.value)
+    assert "version" in message
+    assert "by hand" in message and STATE_FILE in message
 
 
 def test_rejects_invalid_json(tmp: LocalPath) -> None:
@@ -81,26 +86,3 @@ def test_rejects_invalid_json(tmp: LocalPath) -> None:
 
 def test_state_error_is_a_cli_error() -> None:
     assert issubclass(StateError, CLIError)
-
-
-def test_new_state_is_version_2_with_hashes(tmp: LocalPath) -> None:
-    state = ProfileState(
-        profile="ambitious",
-        skills=("alpha",),
-        rules=(".eca/rules/x.md",),
-        skill_hashes={"alpha": H},
-        rule_hashes={".eca/rules/x.md": "f" * 64},
-    )
-    assert state.version == 2
-    save_state(tmp, state)
-    assert load_state(tmp) == state
-
-
-def test_legacy_v1_state_without_hashes_still_loads(tmp: LocalPath) -> None:
-    """v1 files predate hashes: they load with empty hash maps (= unknown)."""
-    _write(tmp, {**VALID, "version": 1})
-    state = load_state(tmp)
-    assert state is not None
-    assert state.version == 1
-    assert state.rule_hashes == {} and state.skill_hashes == {}
-    assert state.rules == (".eca/rules/ambitious-tdd.md",)

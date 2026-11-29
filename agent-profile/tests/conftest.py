@@ -1,10 +1,11 @@
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from plumbum import LocalPath, local
 
 from agent_profile.cli import AgentProfile
+from agent_profile.engine import SKILL_ROOTS
 from agent_profile.errors import EngineError
 
 
@@ -14,26 +15,24 @@ def tmp(tmp_path: Path) -> LocalPath:
 
 
 class FakeEngine:
-    """SkillsEngine double: each source "installs" the skill dirs mapped to it."""
+    """SkillsEngine double: each install creates the skill's dir in every agent root."""
 
-    def __init__(
-        self, installs: Mapping[str, Sequence[str]] | None = None, fail_on: str | None = None
-    ) -> None:
-        self.installs = installs or {}
+    def __init__(self, fail_on: str | None = None) -> None:
         self.fail_on = fail_on
         self.calls: list[tuple[str, LocalPath]] = []
 
-    def install(self, source: str, cwd: LocalPath) -> tuple[str, ...]:
+    def install(self, repo: str, skill: str, cwd: LocalPath) -> str:
+        source = f"{repo}@{skill}"
         self.calls.append((source, cwd))
         if source == self.fail_on:
-            # a failing install may leave debris; it must not be recorded
-            (cwd / ".agents" / "skills" / "half-installed").mkdir()
+            # a failing install can leave a partial copy in one root
+            (cwd / ".agents" / "skills" / skill).mkdir()
             raise EngineError(f"npx exited 1 for {source}")
-        names = tuple(self.installs.get(source, ()))
-        for name in names:
-            (cwd / ".agents" / "skills" / name).mkdir()
-            (cwd / ".agents" / "skills" / name / "SKILL.md").write(f"# {name}\n")
-        return names
+        # like agent-skills-cli: one copy per agent target
+        for parts in SKILL_ROOTS:
+            (cwd.join(*parts) / skill).mkdir()
+            (cwd.join(*parts) / skill / "SKILL.md").write(f"# {skill}\n")
+        return skill
 
 
 @pytest.fixture(autouse=True)

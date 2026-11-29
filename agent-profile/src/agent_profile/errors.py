@@ -17,6 +17,3 @@ class StateError(CLIError):
 class EngineError(CLIError):
     """The skills engine (agent-skills-cli) failed."""
 
-
-class FilesystemError(CLIError):
-    """A filesystem operation on a project path failed (e.g. permission denied)."""

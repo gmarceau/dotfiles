@@ -6,7 +6,7 @@ from plumbum import LocalPath, cli, local
 from agent_profile.apply import apply_profile, revert_profile
 from agent_profile.engine import NpxSkillsEngine, SkillsEngine
 from agent_profile.errors import CLIError
-from agent_profile.profile import default_home, load_profile
+from agent_profile.profile import default_home
 from agent_profile.state import ProfileState, load_state
 
 
@@ -52,15 +52,21 @@ class AgentProfile(cli.Application):
             return 1
         if len(args) > 1:
             raise CLIError(f"expected one profile name, got {len(args)}: {' '.join(args)}")
-        state = apply_profile(self.project, self.home, args[0], self.engine)
-        print(f"activated profile {state.profile} in {self.project}")
+        name, project = args[0], self.project
+        active = load_state(project)
+        state = apply_profile(project, self.home, name, self.engine)
+        if state is None:
+            print(f"profile {name} is already active in {project}")
+            return 0
+        if active is not None:
+            print(f"removed profile {active.profile} from {project}")
+        print(f"activated profile {state.profile} in {project}")
         _print_state(state)
         return 0
 
 
 def _print_state(state: ProfileState) -> None:
-    for label, items in (("skills", state.skills), ("rules", state.rules)):
-        print(f"{label}:" + "".join(f"\n  {i}" for i in items) if items else f"{label}: none")
+    print("installed:" + "".join(f"\n  {p}" for p in state.installed))
 
 
 def _root(sub: cli.Application) -> AgentProfile:
@@ -87,28 +93,14 @@ class Status(cli.Application):
 class Off(cli.Application):
     """Remove exactly what the active profile installed"""
 
-    force = cli.Flag(["-f", "--force"], help="Remove installed files even if edited since activation")
-
     def main(self) -> int:
         project = _root(self).project
         state = load_state(project)
         if state is None:
             print("no profile active")
             return 0
-        revert_profile(project, state, force=self.force)
+        revert_profile(project, state)
         print(f"removed profile {state.profile} from {project}")
-        return 0
-
-
-@AgentProfile.subcommand("validate")
-class Validate(cli.Application):
-    """Check a profile definition without installing anything"""
-
-    def main(self, name: str) -> int:
-        profile = load_profile(_root(self).home, name)
-        print(f"profile {profile.name}: {len(profile.entries)} source(s)")
-        for entry in profile.entries:
-            print(f"  line {entry.line:<3} {entry.kind:<11} {entry.source}")
         return 0
 
 
