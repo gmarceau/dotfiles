@@ -145,9 +145,9 @@ TypeScript 7's native server. On each machine:
    under `~/.emacs.d/.cache/lsp/`.
 
 Then opening a `.ts`/`.tsx`/`.js`/`.jsx` file starts tsgo: completion
-(company), `C-c ,` / `M-?` references, `M-.` definitions, flycheck
-diagnostics. If lsp-mode is too old, a `dotfiles` warning says so when it
-loads.
+(company), `M-?` references, `M-.` definitions, flycheck
+diagnostics. If lsp-mode is too old, a `dotfiles` warning says so when
+it loads.
 
 tsgo always checks with its own TypeScript 7, never the project's
 installed version. A repo still on TypeScript 5 can show errors for
@@ -280,7 +280,7 @@ buffers use (inside a review buffer, the review menu wins):
 |---|---|
 | `C-c , w` | review the working copy in a hunk-notes buffer: staged and unstaged together (`git diff HEAD`) |
 | `C-c , r` | review any git revision |
-| `C-c , m` | start (or resume) hunk-notes in the current magit diff/status buffer |
+| `C-c , m` | from magit-status or a magit diff, review the commit at point in its own buffer (keyed by the commit); from a plain diff buffer, start a review in place; inside a review buffer, errors politely — `C-c , w` / `C-c , o m` instead |
 | `C-c , o f` | review one file's changes since HEAD (staged and unstaged together) |
 | `C-c , o r` | review a git range (`base..target`, e.g. an agent's whole branch) |
 | `C-c , o d` | review the diff buffer you are in (any unified diff) |

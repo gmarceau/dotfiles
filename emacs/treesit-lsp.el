@@ -78,7 +78,7 @@
 (use-package lsp-mode
   :diminish "LSP"
   :ensure t
-  :commands lsp-find-references          ; C-c , before any LSP buffer
+  :commands lsp-find-references          ; M-x, before lsp-deferred has loaded lsp-mode
   :hook ((lsp-mode . lsp-diagnostics-mode)
          (lsp-mode . lsp-enable-which-key-integration)
          ((tsx-ts-mode

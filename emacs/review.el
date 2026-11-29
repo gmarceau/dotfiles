@@ -11,6 +11,9 @@
   (global-diff-hl-mode)
   ;; Keep the bars current while an agent edits files behind open buffers.
   (diff-hl-flydiff-mode)
+  ;; Clicking a fringe bar pops up that hunk (README's "or click a
+  ;; fringe bar" — C-x v * is the keyboard form).
+  (global-diff-hl-show-hunk-mouse-mode)
   ;; Redraw them after magit commits or stages something.
   (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
 
