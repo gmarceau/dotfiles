@@ -1,0 +1,11 @@
+# Main: the everyday, low-surprise set.
+# One `skills add` source per line; see ../README.md for accepted forms.
+
+anthropics/skills@skill-creator
+gmarceau/skills@dotfiles-common # own set; see https://github.com/gmarceau/skills (collection layout)
+gmarceau/skills@python-stack # his usual Python stack
+gmarceau/skills@deep-review # multi-theme review workflow (request-gated)
+gmarceau/skills@hc-subagents # herdr/hc interactive subagent protocol (fires on subagent launch)
+gmarceau/skills@emacs-conventions # his emacs config conventions (elisp edits)
+gmarceau/skills@slicer-3mf # Creality/Orca/Bambu 3MF editing pipeline
+gmarceau/skills@inco-sync-ops # inco provider model sync runbook

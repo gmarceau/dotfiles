@@ -1,4 +1,4 @@
-# Scope: conservative
+# Scope: main
 
 - Make the smallest change that fully satisfies the request.
 - Do not refactor, rename, or reformat code outside the lines the task requires.
