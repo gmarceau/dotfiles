@@ -136,6 +136,27 @@ With prefix N, move N chats forward (backward if negative), like
   (keymap-set eca-chat-mode-map "M-n" #'eca-chat--key-pressed-next-prompt-history)
   (keymap-unset eca-chat-mode-map "C-<up>")
   (keymap-unset eca-chat-mode-map "C-<down>")
+
+  ;; dotfiles-fue: `pixel-scroll-precision-mode' sets
+  ;; `make-cursor-line-fully-visible' to nil globally (bug#65214).
+  ;; When streamed output pushes the prompt caret (the last row) down,
+  ;; `scroll-conservatively' then scrolls only until the caret row
+  ;; is *partially* visible, leaving the bottom of the prompt clipped
+  ;; under the mode line.  Require full visibility only while point
+  ;; sits in the prompt field (i.e. we are following the chat), so
+  ;; pixel scrolling through history keeps the precision-mode
+  ;; behavior.
+  (defun my-eca-chat-cursor-line-fully-visible-p (win)
+    "Non-nil when WIN's point is in the ECA prompt field."
+    (ignore-errors
+      (with-current-buffer (window-buffer win)
+        (when-let* ((start (eca-chat--prompt-field-start-point)))
+          (>= (window-point win) start)))))
+
+  (defun my-eca-chat-fully-visible-prompt ()
+    (setq-local make-cursor-line-fully-visible
+                #'my-eca-chat-cursor-line-fully-visible-p))
+  (add-hook 'eca-chat-mode-hook #'my-eca-chat-fully-visible-prompt)
   )
 
 (use-package agent-shell :commands agent-shell-send-dwim)
