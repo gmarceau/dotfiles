@@ -253,6 +253,7 @@ To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 | `C-<up>/<down>` | scroll 3 lines | `M-s-<left>/<right>` | previous/next buffer |
 | `<f2>` / `M-<f2>` | call macro / on region lines | `<f4>` | end/call macro (Emacs default) |
 | `<f9>` / `M-<f9>` | recompile / go to *compilation* | `<f8>` / `S-<f8>` | ECA next attention (/ in project) |
+| `<f3>` / `S-<f3>` | ECA next / previous chat, all workspaces (like `next-buffer`). Used to record a macro: record with `C-x (` now | | |
 | `C-x n i` | narrow to indirect buffer | `C-x $` | selective display at column |
 | `C-h n` | man | `C-z` (GUI) | indent line, next line |
 | `M-.` / `M-,` | xref definition / back | `C-c l` (LSP buffers) | LSP prefix |

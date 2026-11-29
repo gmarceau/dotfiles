@@ -61,6 +61,28 @@
 (keymap-global-set "<f8>" #'eca-chat-go-to-next-attention)
 
 (with-eval-after-load 'eca-chat
+  ;; F3/S-F3 cycle through every ECA chat of every session, like
+  ;; `next-buffer' / `previous-buffer'.
+  (defun eca-next-chat (&optional n)
+    "Switch to the next ECA chat across all sessions, wrapping around.
+With prefix N, move N chats forward (backward if negative), like
+`next-buffer'.  Outside a chat, go to the first chat."
+    (interactive "p")
+    (let* ((chats (cl-loop for session in (sort (eca-vals eca--sessions)
+                                                :key #'eca--session-id)
+                           append (eca-chat-buffers session)))
+           (pos (cl-position (current-buffer) chats)))
+      (unless chats (user-error "No ECA chats"))
+      (switch-to-buffer
+       (nth (mod (cond (pos (+ pos n)) ((> n 0) (1- n)) (t n))
+                 (length chats))
+            chats))))
+
+  (defun eca-previous-chat (&optional n)
+    "Switch to the previous ECA chat; see `eca-next-chat'."
+    (interactive "p")
+    (eca-next-chat (- n)))
+
   (defun eca-chat-run-shell-command (command)
     "Run COMMAND and send both it and its output to the current agent."
     (interactive (list (read-shell-command "Shell command: ")))
@@ -98,6 +120,9 @@
       (let ((extra (string-trim (read-string "Compact prompt (optional): "))))
         (eca-chat--send-prompt session
                                (string-trim (concat "/compact " extra))))))
+
+  (keymap-global-set "<f3>" #'eca-next-chat)
+  (keymap-global-set "S-<f3>" #'eca-previous-chat)
 
   (keymap-set eca-chat-mode-map "C-c C-S-l" #'eca-chat-compact)
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
