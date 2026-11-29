@@ -168,15 +168,4 @@ every formatter Apheleia would run on this buffer."
 (use-package difftastic
   :defer t
   :init (difftastic-bindings-mode 1))
-;; Uncommitted-change markers in every visited file (left fringe;
-;; flycheck moved to the right fringe in custom.el), with hunk
-;; navigation, popup, revert and stage on C-c g.
-(use-package diff-hl
-  :demand t
-  :config
-  (global-diff-hl-mode)
-  ;; Keep the bars current while an agent edits files behind open buffers.
-  (diff-hl-flydiff-mode)
-  ;; Redraw them after magit commits or stages something.
-  (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
 (use-package lab :defer t)

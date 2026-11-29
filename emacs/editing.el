@@ -283,32 +283,6 @@ proceed."
   "d" #'fzf-find-file-in-dir
   "b" #'fzf-switch-buffer)
 
-;; What the diff-hl fringe bars are measured against.  After an agent
-;; commits, point the bars at the pre-agent revision and they keep
-;; showing its changes.  Lowercase acts on this project only; uppercase
-;; (bigger scope) on every repository.
-(defvar-keymap reference-rev-map
-  :doc "diff-hl reference revision: lowercase = this project, uppercase = global."
-  "s" #'diff-hl-set-reference-rev-in-project
-  "S" #'diff-hl-set-reference-rev
-  "r" #'diff-hl-reset-reference-rev-in-project
-  "R" #'diff-hl-reset-reference-rev
-  "v" #'view-mode)             ; C-c v v: view-mode, as before the prefix
-
-;; The `C-c ,' prefix hunk-notes' own buffers use; elsewhere it starts a
-;; review (inside a review buffer the review menu wins).  The secondary
-;; entry points live one level down on `o': the git range, any diff
-;; buffer, and magit's commit/range.
-(defvar-keymap hunk-notes-entry-map
-  :doc "Start a hunk-notes review."
-  "w" #'hunk-notes-git-review-working-copy
-  "r" #'hunk-notes-git-review-revision
-  "m" #'hunk-notes-magit-review-current
-  "o r" #'hunk-notes-git-review-range
-  "o d" #'hunk-notes-current-diff-buffer
-  "o m" #'hunk-notes-magit-review-commit
-  "o M" #'hunk-notes-magit-review-range)
-
 (defvar-keymap personal-map
   "w" #'agent-shell-send-dwim
   "d" #'duplicate-current-line-or-region
@@ -332,7 +306,6 @@ proceed."
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode
-  "v" reference-rev-map
   "y" (lambda () (interactive) (flyspell-mode) (flyspell-buffer))
   "<up>" #'up-list-backward-sexp
   "<down>" #'up-list-pop
@@ -344,8 +317,7 @@ proceed."
   "c" #'calculator
   "n" #'flycheck-next-error
   "f z" fzf-map
-  "f j" #'jump-to-code
-  "," hunk-notes-entry-map)
+  "f j" #'jump-to-code)
 (keymap-global-set "C-c" personal-map)
 
                                         ;(define-key ghostel-mode-map "l", 'ghostel-clear)

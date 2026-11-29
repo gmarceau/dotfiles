@@ -8,6 +8,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `early-init.el` | Before packages and the first frame: no toolbar, Menlo 18, package archives, native-comp silent |
 | `core.el` | Package machinery, defaults, perspective, loads the files below |
 | `editing.el` | Editing/navigation commands, editing and UI settings, global keys, `C-c` personal map |
+| `review.el` | Reviewing agent-generated changes: diff-hl, hunk-notes, their keys |
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |

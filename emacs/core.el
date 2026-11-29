@@ -54,6 +54,7 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 
 
 (load "~/dotfiles/emacs/editing.el" nil t)
+(load "~/dotfiles/emacs/review.el" nil t)
 
 (ido-mode 1)
 (ido-everywhere 1)                      ; ido for file/buffer args in any command
