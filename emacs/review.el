@@ -32,7 +32,7 @@
 ;; buffer, and magit's commit/range.
 (defvar-keymap my/hunk-notes-entry-map
   :doc "Start a hunk-notes review."
-  "w" #'hunk-notes-git-review-working-copy
+  "w" #'my/hunk-notes-review-working-copy
   "r" #'hunk-notes-git-review-revision
   "m" #'hunk-notes-magit-review-current
   "o r" #'hunk-notes-git-review-range
@@ -105,11 +105,37 @@ argument into the buffer name and the diff-id."
     (user-error "No changed lines in this diff"))
   (forward-line 1))
 
+(defun my/hunk-notes-review-working-copy ()
+  "Review the working copy against HEAD with `git diff HEAD'.
+Staged and unstaged changes appear together, unlike
+`hunk-notes-git-review-working-copy' (plain `git diff', which
+skips what is staged).  Metadata mirrors the per-file reviews
+(base HEAD, target working-copy), so the prompt shows the same
+HEAD-to-worktree relation; storage stays on one key,
+`git-working-copy'."
+  (interactive)
+  (require 'magit)                     ; magit-toplevel / magit-git-insert
+  (let* ((root (magit-toplevel))
+         (default-directory (or root (user-error "Not in a Git repository")))
+         (diff (with-temp-buffer
+                 (magit-git-insert "diff" "--no-ext-diff" "HEAD" "--")
+                 (buffer-string))))
+    (hunk-notes-open-diff-buffer
+     "*hunk-notes git working copy*"
+     diff
+     :repo-root root
+     :backend 'git
+     :base-revision "HEAD"
+     :target-revision "working-copy"
+     :diff-id "git-working-copy")))
+
 (defun my/hunk-notes-review-file-since-head (file)
   "Open a hunk-notes review of FILE's changes since HEAD.
-Staged and unstaged changes to FILE appear together.  The buffer and
-its comment storage are stable per file (`git-file:FILE'), separate
-from the working-copy review."
+Staged and unstaged changes to FILE appear together, like the
+working-copy review (`git diff HEAD') narrowed to FILE.  The
+buffer and its comment storage are stable per file
+(`git-file:FILE'), separate from the working-copy review's
+(`git-working-copy')."
   (let* ((root (magit-toplevel))
          (default-directory root)
          (diff (with-temp-buffer
@@ -123,6 +149,7 @@ from the working-copy review."
      :repo-root root
      :backend 'git
      :base-revision "HEAD"
+     :target-revision "working-copy"
      :diff-id (format "git-file:%s" file))))
 
 (defun my/hunk-notes-comment-from-magit-status ()
@@ -143,7 +170,7 @@ header, review the working copy.  Then read the comment body, as
                (let ((file (magit-file-at-point)))
                  (if file
                      (my/hunk-notes-review-file-since-head file)
-                   (hunk-notes-git-review-working-copy))))
+                   (my/hunk-notes-review-working-copy))))
               ((magit-section-match [* staged])
                (let ((file (magit-file-at-point)))
                  (if file

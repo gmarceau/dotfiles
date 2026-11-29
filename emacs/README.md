@@ -278,7 +278,7 @@ buffers use (inside a review buffer, the review menu wins):
 
 | Key | Command |
 |---|---|
-| `C-c , w` | review the working copy in a hunk-notes buffer |
+| `C-c , w` | review the working copy in a hunk-notes buffer: staged and unstaged together (`git diff HEAD`) |
 | `C-c , r` | review any git revision |
 | `C-c , m` | start (or resume) hunk-notes in the current magit diff/status buffer |
 | `C-c , o r` | review a git range (`base..target`, e.g. an agent's whole branch) |
@@ -319,8 +319,11 @@ keeps the bars showing its changes:
   other diff buffers start annotatable automatically; sending the prompt
   opens the ECA chat if none is open. `C-c , c` in magit-status opens the
   review for the commit or file at point and goes straight to the comment
-  prompt; the per-file reviews it opens are kept under
-  `~/.emacs.d/hunk-notes/reviews/`, separate from the working-copy one.
+  prompt. Every review keeps its own comments, keyed by its review key
+  under `~/.emacs.d/hunk-notes/reviews/` — the working copy
+  (`git-working-copy`), a single file (`git-file:<file>`), a commit
+  (`git-revision:<full-sha>`), a range (`git-range:<base>..<target>`) —
+  so a comment made in one review does not show in another.
 
 ## For an agent setting up another machine (e.g. the work laptop)
 
