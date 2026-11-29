@@ -103,6 +103,20 @@
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
   (keymap-set eca-chat-mode-map "C-c C-!" #'eca-chat-run-shell-command)
   )
+
+;; Reviewing agent-generated changes with hunk-notes: inline comments
+;; on diffs (magit included: diff buffers auto-enable review mode per
+;; custom.el), collected into a Markdown prompt for handoff.
+(use-package hunk-notes
+  :vc (:url "https://github.com/ArthurHeymans/emacs-hunk-notes" :rev :newest)
+  :demand t)
+
+(defun my/hunk-notes-ensure-eca-chat (agent _prompt)
+  "Open or create the session's ECA chat, before the review goes to AGENT."
+  (when (eq agent hunk-notes-default-agent)
+    (ignore-errors (eca-chat-open (eca-session)))))
+(add-hook 'hunk-notes-before-send-functions #'my/hunk-notes-ensure-eca-chat)
+
 (use-package agent-shell :commands agent-shell-send-dwim)
 (setq agent-shell-elicitation--experimental-feature-enabled t)
 

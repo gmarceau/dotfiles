@@ -283,6 +283,19 @@ proceed."
   "d" #'fzf-find-file-in-dir
   "b" #'fzf-switch-buffer)
 
+(defvar-keymap review-map
+  :doc "Keys to review agent-generated changes: diff-hl hunks and hunk-notes."
+  "n" #'diff-hl-next-hunk
+  "p" #'diff-hl-previous-hunk
+  "h" #'diff-hl-show-hunk
+  "r" #'diff-hl-revert-hunk
+  "s" #'diff-hl-stage-current-hunk
+  "w" #'hunk-notes-git-review-working-copy
+  "m" #'hunk-notes-magit-review-current
+  "l" #'hunk-notes-list-comments
+  "y" #'hunk-notes-copy-prompt
+  "a" #'hunk-notes-send-prompt-to-agent)
+
 (defvar-keymap personal-map
   "w" #'agent-shell-send-dwim
   "d" #'duplicate-current-line-or-region
@@ -319,7 +332,8 @@ proceed."
   "n" #'flycheck-next-error
   "," #'lsp-find-references
   "f z" fzf-map
-  "f j" #'jump-to-code)
+  "f j" #'jump-to-code
+  "g" review-map)
 (keymap-global-set "C-c" personal-map)
 
                                         ;(define-key ghostel-mode-map "l", 'ghostel-clear)
