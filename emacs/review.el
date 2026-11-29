@@ -49,6 +49,43 @@
   :vc (:url "https://github.com/ArthurHeymans/emacs-hunk-notes" :rev :newest)
   :demand t)
 
+;; Storage keys are per spelling: git-revision:abc123,
+;; git-revision:<full-sha> and git-revision:HEAD are up to three files
+;; for one commit, and HEAD/branch keys are moving targets whose
+;; comments re-anchor or silently skip when the branch moves.  Resolve
+;; every revision to its full SHA before it reaches buffer names and
+;; diff-ids.  Comments saved under old string keys stay reachable only
+;; via ~/.emacs.d/hunk-notes/reviews/ directly.
+(defun my/hunk-notes-canonical-rev (rev)
+  "Return the full SHA of the commit REV names, or REV when it does not.
+`git rev-parse REV^{commit}' does the resolving — one line out, one
+line back, exactly what `magit-git-string' returns — so a single
+storage key covers every spelling of a commit: short SHA, branch,
+tag, HEAD.  A bogus revision, a missing git or an unloaded magit
+just hands REV back unchanged instead of erroring."
+  (or (and rev
+           (ignore-errors (require 'magit)) ; defines magit-git-string
+           (ignore-errors
+             (let ((sha (magit-git-string "rev-parse" (concat rev "^{commit}"))))
+               (and (stringp sha) (not (string-empty-p sha)) sha))))
+      rev))
+
+(defun my/hunk-notes-git-review-revision--canonicalize (fn revision)
+  "Review REVISION keyed by its full SHA.
+Canonicalize before `hunk-notes-git-review-revision' bakes the
+argument into the buffer name and the diff-id."
+  (funcall fn (my/hunk-notes-canonical-rev revision)))
+
+(defun my/hunk-notes-git-review-range--canonicalize (fn base target)
+  "Review BASE..TARGET keyed by the full SHAs of both ends."
+  (funcall fn (my/hunk-notes-canonical-rev base)
+           (my/hunk-notes-canonical-rev target)))
+
+(advice-add 'hunk-notes-git-review-revision :around
+            #'my/hunk-notes-git-review-revision--canonicalize)
+(advice-add 'hunk-notes-git-review-range :around
+            #'my/hunk-notes-git-review-range--canonicalize)
+
 (defun my/hunk-notes-ensure-eca-chat (agent _prompt)
   "Open or create the session's ECA chat, before the review goes to AGENT."
   (when (eq agent hunk-notes-default-agent)
