@@ -3,6 +3,7 @@ from conftest import FakeEngine
 from plumbum import LocalPath
 
 from agent_profile.apply import apply_profile
+from agent_profile.digest import content_hash
 from agent_profile.errors import SyncError
 from agent_profile.state import ProfileState, load_state
 
@@ -50,6 +51,8 @@ def test_state_records_installed_skills_and_dirs(
         created_dirs=(".agents", ".agents/skills", ".eca", ".eca/rules"),
         skills=("alpha", "beta", "one"),
         rules=(".eca/rules/scope.md",),
+        skill_hashes={n: content_hash(project / ".agents" / "skills" / n) for n in ("alpha", "beta", "one")},
+        rule_hashes={".eca/rules/scope.md": content_hash(project / ".eca" / "rules" / "scope.md")},
     )
 
 
@@ -73,6 +76,7 @@ def test_engine_failure_names_source_and_records_completed_subset(
         profile="demo",
         created_dirs=(".agents", ".agents/skills"),
         skills=("alpha",),
+        skill_hashes={"alpha": content_hash(project / ".agents" / "skills" / "alpha")},
     )
 
 

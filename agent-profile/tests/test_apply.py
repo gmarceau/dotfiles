@@ -3,6 +3,7 @@ from conftest import FakeEngine
 from plumbum import LocalPath
 
 from agent_profile.apply import apply_profile
+from agent_profile.digest import content_hash
 from agent_profile.errors import CLIError, ConfigError, SyncError
 from agent_profile.state import ProfileState, load_state, save_state
 
@@ -42,6 +43,9 @@ def test_state_records_copied_rules_and_created_dirs(
         profile="ambitious",
         created_dirs=(".eca", ".eca/rules"),
         rules=(".eca/rules/scope.md", ".eca/rules/tests.md"),
+        rule_hashes={
+            r: content_hash(project / r) for r in (".eca/rules/scope.md", ".eca/rules/tests.md")
+        },
     )
 
 

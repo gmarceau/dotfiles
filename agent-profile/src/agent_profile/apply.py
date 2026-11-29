@@ -7,11 +7,13 @@ failure; `agent-profile off` (revert_profile) relies on that.
 """
 
 import shutil
+from collections.abc import Callable, Iterator
 
 from plumbum import LocalPath
 
+from agent_profile.digest import content_hash
 from agent_profile.engine import SKILLS_DIR, SkillsEngine
-from agent_profile.errors import EngineError, SyncError
+from agent_profile.errors import EngineError, FilesystemError, SyncError
 from agent_profile.profile import load_profile
 from agent_profile.state import STATE_FILE, ProfileState, load_state, save_state
 
@@ -74,14 +76,23 @@ def apply_profile(
             _copy_file(src, dst)
             copied.append(_rel(project, dst))
     finally:
+        skill_names = tuple(dict.fromkeys(skills))
+        skills_dir = project.join(*SKILLS_DIR)
         state = ProfileState(
             profile=name,
             created_dirs=tuple(d for d in candidate_dirs if (project / d).exists()),
-            skills=tuple(dict.fromkeys(skills)),
+            skills=skill_names,
             rules=tuple(copied),
+            skill_hashes=_hashes({n: skills_dir / n for n in skill_names}),
+            rule_hashes=_hashes({r: project / r for r in copied}),
         )
         save_state(project, state)
     return state
+
+
+def _hashes(paths: dict[str, LocalPath]) -> dict[str, str]:
+    """content_hash of each path that exists, so `off` can spot later edits."""
+    return {key: content_hash(path) for key, path in paths.items() if path.exists()}
 
 
 def _rm_tree(path: LocalPath) -> None:
@@ -104,17 +115,59 @@ def _depth_first(rel: str) -> tuple[int, str]:
     return -rel.count("/"), rel
 
 
-def revert_profile(project: LocalPath, state: ProfileState) -> None:
+def _installed(
+    project: LocalPath, state: ProfileState
+) -> Iterator[tuple[str, LocalPath, str | None, Callable[[LocalPath], None]]]:
+    """(relative path, path, recorded hash or None, remover) for each installed item."""
+    skills_dir = project.join(*SKILLS_DIR)
+    for name in state.skills:
+        path = skills_dir / name
+        yield _rel(project, path), path, state.skill_hashes.get(name), _rm_tree
+    for rel in state.rules:
+        yield rel, project / rel, state.rule_hashes.get(rel), _rm_file
+
+
+def _modified(project: LocalPath, state: ProfileState) -> list[str]:
+    """Installed paths whose content no longer matches the recorded hash.
+
+    A path with no recorded hash (v1 state) is unknown and not reported; a
+    path already gone (interrupted `off`) has nothing left to protect.
+    """
+    return [
+        rel
+        for rel, path, recorded, _ in _installed(project, state)
+        if recorded is not None and path.exists() and content_hash(path) != recorded
+    ]
+
+
+def revert_profile(project: LocalPath, state: ProfileState, force: bool = False) -> None:
     """Delete exactly what `state` says agent-profile created; nothing else.
 
-    Skill dirs and rule files are removed first; each recorded dir is then
-    removed only if left empty, deepest first, so shared parents survive a
-    decoy. The state file goes last, after everything it names is dealt with.
+    Unless `force`, refuses (SyncError, nothing touched) when the user edited
+    an installed skill dir or rule file since activation. Skill dirs and rule
+    files are removed first; each recorded dir is then removed only if left
+    empty, deepest first, so shared parents survive a decoy. The state file
+    goes last, so after a failure (FilesystemError) a re-run resumes.
     """
-    for name in state.skills:
-        _rm_tree(project.join(*SKILLS_DIR) / name)
-    for path in state.rules:
-        _rm_file(project / path)
-    for prefix in sorted(state.created_dirs, key=_depth_first):
-        _rm_empty_dir(project / prefix)
-    (project / STATE_FILE).delete()
+    current = ""
+    try:
+        if not force:
+            modified = _modified(project, state)
+            if modified:
+                raise SyncError(
+                    "refusing to remove files edited since activation:\n"
+                    + "\n".join(f"  {m}" for m in modified)
+                    + "\nkeep a copy if you need it, then run `agent-profile off --force`"
+                )
+        for current, path, _, remove in _installed(project, state):
+            remove(path)
+        for current in sorted(state.created_dirs, key=_depth_first):
+            _rm_empty_dir(project / current)
+        current = STATE_FILE
+        (project / STATE_FILE).delete()
+    except OSError as e:
+        where = current or (e.filename and str(e.filename)) or str(project)
+        raise FilesystemError(
+            f"could not remove {where}: {e.strerror or e}\n"
+            f"{STATE_FILE} is kept; fix the cause and re-run `agent-profile off`"
+        ) from e

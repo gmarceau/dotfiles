@@ -87,13 +87,15 @@ class Status(cli.Application):
 class Off(cli.Application):
     """Remove exactly what the active profile installed"""
 
+    force = cli.Flag(["-f", "--force"], help="Remove installed files even if edited since activation")
+
     def main(self) -> int:
         project = _root(self).project
         state = load_state(project)
         if state is None:
             print("no profile active")
             return 0
-        revert_profile(project, state)
+        revert_profile(project, state, force=self.force)
         print(f"removed profile {state.profile} from {project}")
         return 0
 

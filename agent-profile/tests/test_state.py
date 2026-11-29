@@ -7,6 +7,9 @@ from agent_profile.errors import CLIError, StateError
 from agent_profile.state import STATE_FILE, ProfileState, load_state, save_state
 
 
+H = "0" * 64
+
+
 def _write(tmp: LocalPath, payload: object) -> None:
     (tmp / STATE_FILE).write(json.dumps(payload))
 
@@ -57,6 +60,9 @@ def test_state_is_frozen() -> None:
         {**VALID, "rules": ["../outside.md"]},  # escapes the project
         {**VALID, "skills": ["nested/skill"]},  # skill names are bare dir names
         {**VALID, "version": 99},
+        {**VALID, "rule_hashes": {".eca/rules/ambitious-tdd.md": "nothex"}},
+        {**VALID, "rule_hashes": {".eca/rules/unrecorded.md": H}},  # not in rules
+        {**VALID, "skill_hashes": {"unrecorded": H}},  # not in skills
         ["not", "an", "object"],
     ],
 )
@@ -75,3 +81,26 @@ def test_rejects_invalid_json(tmp: LocalPath) -> None:
 
 def test_state_error_is_a_cli_error() -> None:
     assert issubclass(StateError, CLIError)
+
+
+def test_new_state_is_version_2_with_hashes(tmp: LocalPath) -> None:
+    state = ProfileState(
+        profile="ambitious",
+        skills=("alpha",),
+        rules=(".eca/rules/x.md",),
+        skill_hashes={"alpha": H},
+        rule_hashes={".eca/rules/x.md": "f" * 64},
+    )
+    assert state.version == 2
+    save_state(tmp, state)
+    assert load_state(tmp) == state
+
+
+def test_legacy_v1_state_without_hashes_still_loads(tmp: LocalPath) -> None:
+    """v1 files predate hashes: they load with empty hash maps (= unknown)."""
+    _write(tmp, {**VALID, "version": 1})
+    state = load_state(tmp)
+    assert state is not None
+    assert state.version == 1
+    assert state.rule_hashes == {} and state.skill_hashes == {}
+    assert state.rules == (".eca/rules/ambitious-tdd.md",)
