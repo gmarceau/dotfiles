@@ -56,9 +56,6 @@
   ;; Override only the process-kill step.
   (advice-add 'eca-process-stop :override #'my-eca--graceful-process-stop))
 
-;; Bound at startup: both commands are autoloaded from eca.
-(keymap-global-set "S-<f8>" #'eca-chat-go-to-next-attention-in-project)
-(keymap-global-set "<f8>" #'eca-chat-go-to-next-attention)
 
 (with-eval-after-load 'eca-chat
   ;; F3/S-F3 cycle through every ECA chat of every session, like
@@ -123,6 +120,8 @@ With prefix N, move N chats forward (backward if negative), like
 
   (keymap-global-set "<f3>" #'eca-next-chat)
   (keymap-global-set "S-<f3>" #'eca-previous-chat)
+  (keymap-global-set "S-<f8>" #'eca-chat-go-to-next-attention-in-project)
+  (keymap-global-set "<f8>" #'eca-chat-go-to-next-attention)
 
   (keymap-set eca-chat-mode-map "C-c C-S-l" #'eca-chat-compact)
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
