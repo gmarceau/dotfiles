@@ -28,13 +28,16 @@
 
 ;; The `C-c ,' prefix hunk-notes' own buffers use; elsewhere it starts a
 ;; review (inside a review buffer the review menu wins).  The secondary
-;; entry points live one level down on `o': the git range, any diff
-;; buffer, and magit's commit/range.
+;; The `C-c ,' prefix hunk-notes' own buffers use; elsewhere it starts a
+;; review (inside a review buffer the review menu wins).  The secondary
+;; entry points live one level down on `o': a single file since HEAD,
+;; the git range, any diff buffer, and magit's commit/range.
 (defvar-keymap my/hunk-notes-entry-map
   :doc "Start a hunk-notes review."
   "w" #'my/hunk-notes-review-working-copy
   "r" #'hunk-notes-git-review-revision
   "m" #'hunk-notes-magit-review-current
+  "o f" #'my/hunk-notes-review-file-since-head
   "o r" #'hunk-notes-git-review-range
   "o d" #'hunk-notes-current-diff-buffer
   "o m" #'hunk-notes-magit-review-commit
@@ -219,56 +222,94 @@ HEAD-to-worktree relation; storage stays on one key,
 
 (defun my/hunk-notes-review-file-since-head (file)
   "Open a hunk-notes review of FILE's changes since HEAD.
-Staged and unstaged changes to FILE appear together, like the
-working-copy review (`git diff HEAD') narrowed to FILE.  The
-buffer and its comment storage are stable per file
-(`git-file:FILE'), separate from the working-copy review's
-(`git-working-copy')."
+Interactive use reads FILE relative to the repository root,
+defaulting to the file at point; whatever spelling comes in is
+normalized to that relative name, so the buffer and its comment
+storage stay stable per file (`git-file:FILE').  Staged and
+unstaged changes to FILE appear together, like the working-copy
+review (`git diff HEAD') narrowed to FILE; the storage stays
+separate from the working-copy review's (`git-working-copy')."
+  (interactive
+   (let* ((root (or (ignore-errors (require 'magit) (magit-toplevel))
+                    default-directory))
+          (at-point (or (ignore-errors (magit-file-at-point))
+                        (buffer-file-name))))
+     (list (read-file-name "Review file since HEAD: "
+                           (file-name-as-directory root)
+                           (and at-point (expand-file-name at-point root))))))
+  (require 'magit)                   ; magit-toplevel / magit-git-insert
   (let* ((root (magit-toplevel))
-         (default-directory root)
+         (default-directory (or root (user-error "Not in a Git repository")))
+         (rel (file-relative-name (expand-file-name file default-directory)
+                                  default-directory))
          (diff (with-temp-buffer
-                 (magit-git-insert "diff" "--no-ext-diff" "HEAD" "--" file)
+                 (magit-git-insert "diff" "--no-ext-diff" "HEAD" "--" rel)
                  (buffer-string))))
     (unless (and diff (string-match-p "\\(^\\|\n\\)@@" diff))
-      (user-error "No changes to %s since HEAD" file))
+      (user-error "No changes to %s since HEAD" rel))
     (hunk-notes-open-diff-buffer
-     (format "*hunk-notes git HEAD -- %s*" file)
+     (format "*hunk-notes git HEAD -- %s*" rel)
      diff
      :repo-root root
      :backend 'git
      :base-revision "HEAD"
      :target-revision "working-copy"
-     :diff-id (format "git-file:%s" file))))
+     :diff-id (format "git-file:%s" rel))))
+
+(defun my/hunk-notes-review-and-comment (buf)
+  "In review buffer BUF, jump to the first hunk and comment on it.
+The tail of the magit-status comment command: point goes to the
+first changed line, then `hunk-notes-comment-dwim' reads the
+comment body, as `C-c , c' does in a review buffer."
+  (with-current-buffer buf
+    (my/hunk-notes--goto-first-hunk-line)
+    (call-interactively #'hunk-notes-comment-dwim)))
 
 (defun my/hunk-notes-comment-from-magit-status ()
   "Open the diff at point in a review buffer and comment on it.
 On a commit line, open that commit's review — the same buffer `C-c ,
-m' uses, so the comments live together.  On a file (or hunk inside
-it) under Staged or Unstaged changes, open a review of that file's
-changes since HEAD, at its first hunk; on the Unstaged section
-header, review the working copy.  Then read the comment body, as
-`C-c , c' does in a review buffer."
+m' uses, so the comments live together.  A file or hunk inside an
+expanded commit in the status log reviews that commit the same
+way.  On a file (or hunk inside it) under Staged or Unstaged
+changes, open a review of that file's changes since HEAD, at its
+first hunk; on the Unstaged section header, review the working
+copy.
+
+Errors: an untracked file cannot be diffed yet — \"Untracked file:
+stage it first, then comment\".  Point on the Staged section
+header errors (\"Point is not on a staged file\"): a header is not
+a file, so comment on the files under it; only the Unstaged
+header reviews the whole working copy.  Anywhere else, \"Point is
+not on a commit or a changed file\"."
   (interactive)
-  (let ((buf (cond
-              ((magit-commit-at-point)
-               (hunk-notes-magit-review-current))
-              ((magit-section-match [* untracked])
-               (user-error "Untracked file: stage it first, then comment"))
-              ((magit-section-match [* unstaged])
-               (let ((file (magit-file-at-point)))
-                 (if file
-                     (my/hunk-notes-review-file-since-head file)
-                   (my/hunk-notes-review-working-copy))))
-              ((magit-section-match [* staged])
-               (let ((file (magit-file-at-point)))
-                 (if file
-                     (my/hunk-notes-review-file-since-head file)
-                   (user-error "Point is not on a staged file"))))
-              (t
-               (user-error "Point is not on a commit or a changed file")))))
-    (with-current-buffer buf
-      (my/hunk-notes--goto-first-hunk-line)
-      (call-interactively #'hunk-notes-comment-dwim))))
+  (let* ((section (magit-current-section))
+         (buf (cond
+               ((magit-commit-at-point)
+                (hunk-notes-magit-review-current))
+               ;; A file or hunk inside an expanded commit in the log:
+               ;; review the commit it belongs to (magit-diff--dwim's
+               ;; parent-chain idiom).
+               ((and section (magit-section-match [file commit] section))
+                (hunk-notes-git-review-revision
+                 (oref (oref section parent) value)))
+               ((and section (magit-section-match [hunk file commit] section))
+                (hunk-notes-git-review-revision
+                 (oref (oref (oref section parent) parent) value)))
+               ((magit-section-match [* untracked])
+                (user-error "Untracked file: stage it first, then comment"))
+               ((magit-section-match [* unstaged])
+                (let ((file (magit-file-at-point)))
+                  (if file
+                      (my/hunk-notes-review-file-since-head file)
+                    (my/hunk-notes-review-working-copy))))
+               ((magit-section-match [* staged])
+                (let ((file (magit-file-at-point)))
+                  (if file
+                      (my/hunk-notes-review-file-since-head file)
+                    (user-error "Point is not on a staged file"))))
+               (t
+                (user-error "Point is not on a commit or a changed file")))))
+    (my/hunk-notes-review-and-comment buf)))
 
 (with-eval-after-load 'magit
   ;; C-c , c comments on the commit or file at point; the rest of the

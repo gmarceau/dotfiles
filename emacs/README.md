@@ -281,10 +281,11 @@ buffers use (inside a review buffer, the review menu wins):
 | `C-c , w` | review the working copy in a hunk-notes buffer: staged and unstaged together (`git diff HEAD`) |
 | `C-c , r` | review any git revision |
 | `C-c , m` | start (or resume) hunk-notes in the current magit diff/status buffer |
+| `C-c , o f` | review one file's changes since HEAD (staged and unstaged together) |
 | `C-c , o r` | review a git range (`base..target`, e.g. an agent's whole branch) |
 | `C-c , o d` | review the diff buffer you are in (any unified diff) |
 | `C-c , o m` / `C-c , o M` | magit: the commit at point / a range |
-| `C-c , c` (magit-status only) | open the diff at point in a review buffer and comment on its first hunk: a commit line reviews that commit, a file under Staged/Unstaged reviews that file since HEAD, the Unstaged header reviews the working copy |
+| `C-c , c` (magit-status only) | open the diff at point in a review buffer and comment on its first hunk: a commit line (or a file/hunk inside an expanded commit in the log) reviews that commit, a file under Staged/Unstaged reviews that file since HEAD, the Unstaged header reviews the working copy |
 
 Point the fringe bars at a revision — after an agent commits, `C-c v s`
 keeps the bars showing its changes:
