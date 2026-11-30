@@ -446,5 +446,83 @@ comments of `C-c , m' on the commit line itself."
         (should-error (my/hunk-notes-magit-review-current)
                       :type 'user-error)))))
 
+;;;; ECA routing (bead dotfiles-p3q)
+
+(defmacro review-test-with-eca-sessions (bindings &rest body)
+  "Run BODY with fake ECA sessions as the only running ones.
+BINDINGS is a list of (VAR ID FOLDER...): each VAR is bound to a
+session with ID owning FOLDERs.  Nothing talks to an ECA server."
+  (declare (indent 1))
+  `(progn
+     (skip-unless (locate-library "eca"))
+     (require 'eca)
+     (let* (,@(mapcar (lambda (b)
+                        ;; Constructor keywords, not setf: the struct's
+                        ;; setf expanders exist only once eca is loaded,
+                        ;; after this macro has expanded.
+                        `(,(car b) (make-eca--session
+                                    :id ,(nth 1 b)
+                                    :workspace-folders (list ,@(nthcdr 2 b)))))
+                      bindings)
+            (eca--sessions nil))
+       ,@(mapcar (lambda (b)
+                   `(setq eca--sessions
+                          (eca-assoc eca--sessions ,(nth 1 b) ,(car b))))
+                 bindings)
+       ,@body)))
+
+(ert-deftest review-eca/pins-the-session-owning-the-reviewed-worktree ()
+  "From worktree X's review, the send goes to X's session, not another."
+  (review-test-with-repo review-test-dispatch-files
+    (let* ((main (directory-file-name review-test-root))
+           (wt (expand-file-name "wt" review-test-root)))
+      (review-test-git "worktree" "add" "--quiet" "-b" "side" wt)
+      (review-test-write "wt/d.txt" "changed in the worktree\n")
+      ;; Hash order puts the main session first: a first-match lookup
+      ;; (`eca-session-for-root') would pick it for the nested worktree.
+      (review-test-with-eca-sessions ((s-main 1 main) (s-wt 2 wt))
+        (let* ((default-directory (file-name-as-directory wt))
+               (review (my/hunk-notes-review-working-copy))
+               opened sent-session sent-prompt)
+          (with-current-buffer review
+            ;; A stale pin from an earlier send must not win.
+            (setq-local eca--session-id-cache 1)
+            ;; The reviewed root is the worktree, even when the buffer
+            ;; itself sits elsewhere.
+            (setq default-directory (file-name-as-directory main))
+            (cl-letf (((symbol-function 'hunk-notes--prompt-for-send)
+                       (lambda () "review prompt"))
+                      ((symbol-function 'eca-chat-open)
+                       (lambda (s) (setq opened s)))
+                      ((symbol-function 'eca-assert-session-running) #'ignore)
+                      ((symbol-function 'eca-chat--get-last-buffer)
+                       (lambda (_s) (current-buffer)))
+                      ((symbol-function 'eca-chat--send-prompt)
+                       (lambda (s p) (setq sent-session s sent-prompt p))))
+              (hunk-notes-send-prompt-to-agent 'eca))
+            (should (eq opened s-wt))
+            (should (eq sent-session s-wt))
+            (should (equal sent-prompt "review prompt"))
+            (should (eq eca--session-id-cache 2))
+            (should (eq (eca-session) s-wt))))))))
+
+(ert-deftest review-eca/no-owning-session-refuses-to-send ()
+  "With no session for the reviewed repo, error instead of misrouting."
+  (review-test-with-repo review-test-dispatch-files
+    (review-test-write "d.txt" "changed\n")
+    (review-test-with-eca-sessions ((s-other 1 (make-temp-name "/tmp/elsewhere-")))
+      (with-current-buffer (my/hunk-notes-review-working-copy)
+        (setq-local eca--session-id-cache 1)
+        (cl-letf (((symbol-function 'eca-chat-open)
+                   (lambda (_s) (error "Should not open a chat"))))
+          (should-error (my/hunk-notes-ensure-eca-chat 'eca "p")
+                        :type 'user-error))))))
+
+(ert-deftest review-eca/other-agents-are-left-alone ()
+  (review-test-with-eca-sessions ()
+    (with-temp-buffer
+      (should-not (my/hunk-notes-ensure-eca-chat 'copy "p"))
+      (should-not eca--session-id-cache))))
+
 (provide 'review-test)
 ;;; review-test.el ends here

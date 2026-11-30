@@ -215,10 +215,70 @@ uses itself; status, log and the other magit buffers stay plain."
   (remove-hook 'magit-revision-mode-hook #'hunk-notes--maybe-auto-enable)
   (add-hook 'magit-refresh-buffer-hook #'my/hunk-notes--magit-refresh))
 
+;; Which ECA chat a review goes to.  `eca-chat-send-prompt' sends to
+;; the last-touched chat of `(eca-session)' in the sending buffer, and
+;; that session comes from the buffer's sticky `eca--session-id-cache'
+;; or, failing it, from the buffer's file/default-directory — nothing
+;; about the repository under review, so a stale cache in a reused
+;; review buffer, or a default-directory in another checkout, lands
+;; the review in the wrong chat.  Resolve the session from the
+;; reviewed repository instead (hunk-notes' :repo-root, else the
+;; buffer's git toplevel) and pin it buffer-locally before both the
+;; chat-open below and hunk-notes' own `eca-chat-send-prompt' read
+;; `(eca-session)'.  With `eca-worktree-mode' isolated each worktree is
+;; its own session: the most specific workspace folder containing the
+;; root wins, so a worktree nested under its main checkout picks its
+;; own session.  No owning session is an error, not a guess.
+(defun my/hunk-notes--review-root ()
+  "Return the root of the repository this buffer reviews.
+hunk-notes' :repo-root when the review recorded one, else the git
+toplevel of the buffer's file or `default-directory', else that
+directory itself."
+  (let ((dir (or (and (boundp 'hunk-notes-repo-root) hunk-notes-repo-root)
+                 (and buffer-file-name (file-name-directory buffer-file-name))
+                 default-directory)))
+    (or (and (not (and (boundp 'hunk-notes-repo-root) hunk-notes-repo-root))
+             (ignore-errors
+               (require 'magit)
+               (let ((default-directory (file-name-as-directory dir)))
+                 (magit-toplevel))))
+        dir)))
+
+(defun my/hunk-notes--eca-session-for-root (root)
+  "Return the ECA session whose workspace folder most closely owns ROOT.
+A folder owns ROOT when it is ROOT or one of its ancestors; among
+owners across all sessions the longest folder wins.  Nil if none."
+  (let ((root (directory-file-name (expand-file-name root)))
+        best best-length)
+    (dolist (session (eca-vals eca--sessions))
+      (dolist (folder (eca--session-workspace-folders session))
+        (when (and (or (f-same? folder root) (f-ancestor-of? folder root))
+                   (or (null best) (> (length folder) best-length)))
+          (setq best session
+                best-length (length folder)))))
+    best))
+
+(defun my/hunk-notes-pin-eca-session ()
+  "Pin this review buffer to the ECA session owning the reviewed repo.
+Sets `eca--session-id-cache' buffer-locally, overriding any stale
+value, so `(eca-session)' here answers that session.  Return it;
+signal a user-error when no session owns the repository."
+  (let* ((root (my/hunk-notes--review-root))
+         (session (my/hunk-notes--eca-session-for-root root)))
+    (unless session
+      (user-error "No ECA session owns %s — start one there first (M-x eca)"
+                  (abbreviate-file-name root)))
+    (setq-local eca--session-id-cache (eca--session-id session))
+    session))
+
 (defun my/hunk-notes-ensure-eca-chat (agent _prompt)
-  "Open or create the session's ECA chat, before the review goes to AGENT."
-  (when (eq agent hunk-notes-default-agent)
-    (ignore-errors (eca-chat-open (eca-session)))))
+  "Before a review goes to AGENT eca, pin its session and open its chat.
+The session is the one owning the reviewed repository (see
+`my/hunk-notes-pin-eca-session'); pinning first makes hunk-notes'
+`eca-chat-send-prompt' send to that session's chat too."
+  (when (and (eq agent 'eca) (require 'eca nil t))
+    (let ((session (my/hunk-notes-pin-eca-session)))
+      (ignore-errors (eca-chat-open session)))))
 (add-hook 'hunk-notes-before-send-functions #'my/hunk-notes-ensure-eca-chat)
 
 ;; Comment on agent changes without leaving magit-status: opens the
