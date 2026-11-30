@@ -187,6 +187,29 @@ revision, range or working-copy metadata."
 (advice-add 'hunk-notes--infer-auto-metadata :around
             #'my/hunk-notes--infer-auto-metadata--git-keys)
 
+;; diff-hl's flydiff mode refreshes fringe bars on a 0.3 s idle timer,
+;; rendering every diff through the hidden " *diff-hl-diff*" scratch
+;; buffer, whose diff-mode call re-runs on each refresh.  A major-mode
+;; re-run switches hunk-notes-mode off, so diff-mode-hook re-arms its
+;; auto-enable there: 55 of the 59 auto-enables in the 2026-11-30
+;; evening freeze trace were in that buffer, each toggling the minor
+;; mode, loading review storage and printing the "Hunk notes enabled
+;; (auto)" hint for a buffer nobody visits.  Gate the enable instead:
+;; skip just that constant name.  Not a general leading-space rule —
+;; diff-hl's " *diff-hl-stage*" is popped for the user to edit, and the
+;; magit and vc diff buffers stay annotatable as before.
+(defun my/hunk-notes--maybe-auto-enable--skip-flydiff-scratch (fn)
+  "Advice: do not auto-enable hunk-notes in diff-hl's flydiff scratch.
+FN is `hunk-notes--maybe-auto-enable'.  \" *diff-hl-diff*\" is the
+hidden buffer diff-hl renders fringes from (diff-hl-flydiff's idle
+timer calls into it); it is never displayed, so a review and its
+enable hint there are dead weight."
+  (unless (string= (buffer-name) " *diff-hl-diff*")
+    (funcall fn)))
+
+(advice-add 'hunk-notes--maybe-auto-enable :around
+            #'my/hunk-notes--maybe-auto-enable--skip-flydiff-scratch)
+
 ;; Timing: hunk-notes registers its auto-enable on magit's mode hooks,
 ;; which run before magit sets the buffer's revision/range locals, so
 ;; the inferred metadata cannot see what the buffer reviews (and the

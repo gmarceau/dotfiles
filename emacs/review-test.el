@@ -524,5 +524,31 @@ session with ID owning FOLDERs.  Nothing talks to an ECA server."
       (should-not (my/hunk-notes-ensure-eca-chat 'copy "p"))
       (should-not eca--session-id-cache))))
 
+;;;; my/hunk-notes--maybe-auto-enable--skip-flydiff-scratch
+
+(defvar review-test-diff-text
+  "diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n"
+  "Minimal unified diff text for auto-enable tests.")
+
+(ert-deftest review-hunk-notes-auto-enable/skips-diff-hl-flydiff-scratch ()
+  "diff-hl's hidden flydiff scratch buffer is never review-annotated."
+  (with-temp-buffer
+    (insert review-test-diff-text)
+    (rename-buffer " *diff-hl-diff*" t)
+    (let ((hunk-notes-auto-enable-in-diff-buffers t))
+      (diff-mode)
+      (should-not hunk-notes-mode)
+      (should-not hunk-notes--auto-enabled))))
+
+(ert-deftest review-hunk-notes-auto-enable/still-enables-in-a-visible-diff ()
+  "Ordinary diff-mode buffers auto-enable, as the Customize setting says."
+  (with-temp-buffer
+    (insert review-test-diff-text)
+    (rename-buffer "*hunk-notes-auto-enable*")
+    (let ((hunk-notes-auto-enable-in-diff-buffers t))
+      (diff-mode)
+      (should hunk-notes-mode)
+      (should hunk-notes--auto-enabled))))
+
 (provide 'review-test)
 ;;; review-test.el ends here
