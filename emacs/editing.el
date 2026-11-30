@@ -318,7 +318,8 @@ proceed."
   "c" #'calculator
   "n" #'flycheck-next-error
   "f z" fzf-map
-  "f j" #'jump-to-code)
+  "f j" #'jump-to-code
+  "<f3>" #'eca-workspaces)
 (keymap-global-set "C-c" personal-map)
 
                                         ;(define-key ghostel-mode-map "l", 'ghostel-clear)
