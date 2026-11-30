@@ -384,8 +384,9 @@ comments of `C-c , m' on the commit line itself."
 ;;;; Keymap resolution
 
 (ert-deftest review-keymaps/personal-bindings-reach-the-review-maps ()
-  ;; review.el hangs the hunk-notes entry map and the diff-hl reference
-  ;; map into personal-map, which editing.el binds to C-c globally.
+  ;; review.el hangs the hunk-notes entry map into personal-map, which
+  ;; editing.el binds to C-c globally, and the diff-hl reference
+  ;; revision commands onto VC's C-x v prefix.
   ;; keymap-lookup answers prefix keys with an aggregate keymap, so the
   ;; entry map is asserted through the commands behind its keys.
   (should (keymapp (keymap-lookup global-map "C-c ,")))
@@ -395,10 +396,22 @@ comments of `C-c , m' on the commit line itself."
               'my/hunk-notes-review-working-copy))
   (should (eq (keymap-lookup my/hunk-notes-entry-map "o f")
               'my/hunk-notes-review-file-since-head))
-  (should (eq (keymap-lookup my/reference-rev-map "v") 'view-mode))
-  (should (eq (keymap-lookup global-map "C-c v v") 'view-mode))
-  (should (eq (keymap-lookup my/reference-rev-map "s")
-              'diff-hl-set-reference-rev-in-project)))
+  (should (eq (keymap-lookup global-map "C-c v") 'view-mode))
+  (should (eq (keymap-lookup global-map "C-x v r")
+              'diff-hl-set-reference-rev-in-project))
+  (should (eq (keymap-lookup global-map "C-x v R")
+              'diff-hl-set-reference-rev)))
+
+(ert-deftest review-keymaps/diff-hl-buffers-stage-on-s-reference-on-r ()
+  ;; In a diff-hl buffer, diff-hl's minor-mode C-x v map (stage on s
+  ;; and S) merges with VC's prefix map, which carries the reference.
+  (with-temp-buffer
+    (diff-hl-mode 1)
+    (should (eq (key-binding (kbd "C-x v s")) 'diff-hl-stage-dwim))
+    (should (eq (key-binding (kbd "C-x v S")) 'diff-hl-stage-dwim))
+    (should (eq (key-binding (kbd "C-x v r"))
+                'diff-hl-set-reference-rev-in-project))
+    (should (eq (key-binding (kbd "C-x v R")) 'diff-hl-set-reference-rev))))
 
 (ert-deftest review-keymaps/magit-status-bindings-resolve-through-the-entry-map ()
   ;; C-c , c is magit-status's own comment command; the rest of the

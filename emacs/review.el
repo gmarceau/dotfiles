@@ -3,11 +3,15 @@
 ;;; diff-hl
 
 ;; Uncommitted-change markers in every visited file (left fringe), with
-;; hunk navigation, popup, revert and stage on diff-hl's own C-x v
-;; prefix, and reference revisions on C-c v.
+;; hunk navigation, popup, revert, stage and reference revisions all on
+;; the C-x v prefix.
 (use-package diff-hl
   :demand t
   :config
+  ;; Staging is the most used: C-x v s, over VC's vc-create-tag (unused
+  ;; here).  diff-hl's own C-x v S still works too.  In diff-hl's map,
+  ;; so only where the hunks are.
+  (keymap-set diff-hl-command-map "s" #'diff-hl-stage-dwim)
   (global-diff-hl-mode)
   ;; Keep the bars current while an agent edits files behind open buffers.
   (diff-hl-flydiff-mode)
@@ -19,15 +23,14 @@
 
 ;; What the diff-hl fringe bars are measured against.  After an agent
 ;; commits, point the bars at the pre-agent revision and they keep
-;; showing its changes.  Lowercase acts on this project only; uppercase
-;; (bigger scope) on every repository.
-(defvar-keymap my/reference-rev-map
-  :doc "diff-hl reference revision: s/r this project, S/R global; v view-mode."
-  "s" #'diff-hl-set-reference-rev-in-project
-  "S" #'diff-hl-set-reference-rev
-  "r" #'diff-hl-reset-reference-rev-in-project
-  "R" #'diff-hl-reset-reference-rev
-  "v" #'view-mode)             ; C-c v v: view-mode, as before the prefix
+;; showing its changes.  r for reference, capital for every repository,
+;; C-u to reset (diff-hl's own prefix-arg convention; C-u C-u R also
+;; drops the per-project ones).  On VC's prefix map, not diff-hl's, so
+;; they work from log-view and annotate buffers too, defaulting to the
+;; revision at point.  Replace vc-retrieve-tag and vc-rename-file
+;; (unused).
+(keymap-set vc-prefix-map "r" #'diff-hl-set-reference-rev-in-project)
+(keymap-set vc-prefix-map "R" #'diff-hl-set-reference-rev)
 
 ;; The `C-c ,' prefix hunk-notes' own buffers use; elsewhere it starts a
 ;; review (inside a review buffer the review menu wins).  The secondary
@@ -387,5 +390,4 @@ commit or a changed file\"."
 
 ;; Bound into personal-map, which editing.el — loaded just before this
 ;; file by core.el — defines.
-(keymap-set personal-map "v" my/reference-rev-map)
 (keymap-set personal-map "," my/hunk-notes-entry-map)

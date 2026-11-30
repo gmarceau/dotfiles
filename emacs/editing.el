@@ -306,6 +306,7 @@ proceed."
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode
+  "v" #'view-mode
   "y" (lambda () (interactive) (flyspell-mode) (flyspell-buffer))
   "<up>" #'up-list-backward-sexp
   "<down>" #'up-list-pop
