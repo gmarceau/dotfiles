@@ -6,7 +6,7 @@
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
  '(ag-ignore-list '("node_modules"))
- '(auto-revert-interval 0.3)
+ '(auto-revert-interval 1 nil nil "0.3 was a permanent 3 Hz rescan — 17065 auto-revert-buffers runs in 85 minutes of the 2026-11-30 freeze trace; 1 s still shows agent edits promptly.")
  '(auto-save-default nil)
  '(blink-cursor-mode nil)
  '(column-number-mode t)
