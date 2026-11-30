@@ -1,7 +1,6 @@
 # Main: the everyday, low-surprise set.
 # One `skills add` source per line; see ../README.md for accepted forms.
 
-anthropics/skills@skill-creator
 gmarceau/skills@dotfiles-common # own set; see https://github.com/gmarceau/skills (collection layout)
 gmarceau/skills@python-stack # his usual Python stack
 gmarceau/skills@deep-review # multi-theme review workflow (request-gated)
