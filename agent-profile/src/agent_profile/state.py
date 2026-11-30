@@ -1,26 +1,26 @@
-"""The per-project state file: a record of exactly what agent-profile installed.
+"""The per-scope state file: a record of exactly what agent-profile installed.
 
 `off` deletes only what is listed here, so every path is validated to stay
-inside the project.
+inside the scope root (the project, or ~).
 """
 
 import json
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
 
-from plumbum import LocalPath
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from agent_profile.errors import StateError
+from agent_profile.scope import STATE_FILE, Scope
 
-STATE_FILE = ".agent-profile.json"
+__all__ = ["STATE_FILE", "ProfileState", "load_state", "save_state"]
 VERSION: Literal[4] = 4
 
 
 def _inside_project(value: str) -> str:
     path = PurePosixPath(value)
     if path.is_absolute() or not path.parts or ".." in path.parts:
-        raise ValueError(f"must be a relative path inside the project: {value!r}")
+        raise ValueError(f"must be a relative path inside the scope root: {value!r}")
     return value
 
 
@@ -33,28 +33,29 @@ class ProfileState(BaseModel):
     version: Literal[4] = VERSION
     profile: str = Field(min_length=1)
     installed: tuple[ProjectPath, ...] = ()
-    """Every skill dir copy and rule file agent-profile installed, project-relative."""
+    """Every skill dir copy and rule file agent-profile installed, relative to the scope root."""
 
 
-def load_state(project: LocalPath) -> ProfileState | None:
-    path = project / STATE_FILE
+def load_state(scope: Scope) -> ProfileState | None:
+    path = scope.state_file
     if not path.exists():
         return None
     cleanup = f"\n  remove what it installed by hand, then delete {path}"
     try:
         data = json.loads(path.read())
     except json.JSONDecodeError as e:
-        raise StateError(f"{path}: malformed {STATE_FILE}: {e}{cleanup}") from e
+        raise StateError(f"{path}: malformed state file: {e}{cleanup}") from e
     version = data.get("version") if isinstance(data, dict) else None
     if version != VERSION:
         raise StateError(
-            f"{path}: unsupported {STATE_FILE} version {version!r} (expected {VERSION}){cleanup}"
+            f"{path}: unsupported state file version {version!r} (expected {VERSION}){cleanup}"
         )
     try:
         return ProfileState.model_validate(data)
     except ValidationError as e:
-        raise StateError(f"{path}: malformed {STATE_FILE}:\n{e}{cleanup}") from e
+        raise StateError(f"{path}: malformed state file:\n{e}{cleanup}") from e
 
 
-def save_state(project: LocalPath, state: ProfileState) -> None:
-    (project / STATE_FILE).write(state.model_dump_json(indent=2) + "\n")
+def save_state(scope: Scope, state: ProfileState) -> None:
+    scope.state_file.dirname.mkdir()
+    scope.state_file.write(state.model_dump_json(indent=2) + "\n")

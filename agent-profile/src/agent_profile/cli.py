@@ -4,9 +4,10 @@ from collections.abc import Sequence
 from plumbum import LocalPath, cli, local
 
 from agent_profile.apply import apply_profile, revert_profile
-from agent_profile.engine import NpxSkillsEngine, SkillsEngine
+from agent_profile.engine import GhSkillEngine, SkillsEngine
 from agent_profile.errors import CLIError
 from agent_profile.profile import default_home
+from agent_profile.scope import Scope, project_root
 from agent_profile.state import ProfileState, load_state
 
 
@@ -19,19 +20,30 @@ class AgentProfile(cli.Application):
     PROGNAME = "agent-profile"
     VERSION = "0.1.0"
 
-    engine: SkillsEngine = NpxSkillsEngine()
+    engine: SkillsEngine = GhSkillEngine()
     """Class attribute so tests can swap in a fake."""
 
     _project: LocalPath | None = None
 
     @cli.switch(["-C", "--project"], cli.ExistingDirectory)
     def set_project(self, path: LocalPath) -> None:
-        """Project directory to operate on (default: current directory)"""
+        """Directory inside the project (default: current directory); the
+        project is its git repo's root, as for gh, else the directory itself"""
         self._project = local.path(path)
 
     @property
     def project(self) -> LocalPath:
-        return self._project if self._project is not None else local.cwd.getpath()
+        return project_root(self._project if self._project is not None else local.cwd.getpath())
+
+    _global = cli.Flag(["-g", "--global"], help="Operate on the home dir ($HOME) instead of a project")
+
+    @property
+    def scope(self) -> Scope:
+        if self._global and self._project is not None:
+            raise CLIError("-g and -C are mutually exclusive")
+        if self._global:
+            return Scope.home(local.env.getdict())
+        return Scope.project(self.project, user_home=local.path(local.env["HOME"]))
 
     _home: LocalPath | None = None
 
@@ -52,15 +64,16 @@ class AgentProfile(cli.Application):
             return 1
         if len(args) > 1:
             raise CLIError(f"expected one profile name, got {len(args)}: {' '.join(args)}")
-        name, project = args[0], self.project
-        active = load_state(project)
-        state = apply_profile(project, self.home, name, self.engine)
-        if state is None:
-            print(f"profile {name} is already active in {project}")
+        name, scope = args[0], self.scope
+        active = load_state(scope)
+        activation = apply_profile(scope, self.home, name, self.engine)
+        if activation is None:
+            print(f"profile {name} is already active in {scope.root}")
             return 0
         if active is not None:
-            print(f"removed profile {active.profile} from {project}")
-        print(f"activated profile {state.profile} in {project}")
+            print(f"removed profile {active.profile} from {scope.root}")
+        state = activation.state
+        print(f"activated profile {state.profile} in {scope.root}")
         _print_state(state)
         return 0
 
@@ -80,7 +93,7 @@ class Status(cli.Application):
     """Show the active profile and what it installed"""
 
     def main(self) -> int:
-        state = load_state(_root(self).project)
+        state = load_state(_root(self).scope)
         if state is None:
             print("no profile active")
             return 0
@@ -94,13 +107,13 @@ class Off(cli.Application):
     """Remove exactly what the active profile installed"""
 
     def main(self) -> int:
-        project = _root(self).project
-        state = load_state(project)
+        scope = _root(self).scope
+        state = load_state(scope)
         if state is None:
             print("no profile active")
             return 0
-        revert_profile(project, state)
-        print(f"removed profile {state.profile} from {project}")
+        revert_profile(scope, state)
+        print(f"removed profile {state.profile} from {scope.root}")
         return 0
 
 

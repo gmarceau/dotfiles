@@ -30,8 +30,8 @@ def test_comments_and_blank_lines_are_ignored() -> None:
 
 
 def test_hash_inside_a_source_is_not_a_comment() -> None:
-    # `owner/repo#dev` must not silently install the default branch of owner/repo;
-    # git refs do not work in agent-skills-cli v1.2.0, so it is rejected.
+    # `owner/repo#dev` must not be read as a comment and silently dropped;
+    # agent-profile does not pass git refs through yet, so it is rejected.
     with pytest.raises(ConfigError) as excinfo:
         parse_profile("demo", "owner/repo@skill#dev\n")
     assert "owner/repo@skill#dev" in str(excinfo.value)
@@ -57,7 +57,7 @@ def test_entry_model() -> None:
         "owner/repo/extra@skill",
         "owner/repo@",
         "owner/repo@a@b",
-        "owner/repo@skill#dev",  # git refs do not work in agent-skills-cli v1.2.0
+        "owner/repo@skill#dev",  # git refs are not supported yet
         "owner/repo#v1.2@skill-name",
         "owner/repo@skill extra-token",
     ],

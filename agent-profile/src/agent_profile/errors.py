@@ -15,5 +15,5 @@ class StateError(CLIError):
 
 
 class EngineError(CLIError):
-    """The skills engine (agent-skills-cli) failed."""
+    """The skills engine (gh skill install) failed."""
 

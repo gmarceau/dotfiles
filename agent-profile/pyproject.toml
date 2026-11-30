@@ -1,7 +1,7 @@
 [project]
 name = "agent-profile"
 version = "0.1.0"
-description = "Per-project switcher for agent skill/rule sets, on top of agent-skills-cli"
+description = "Per-project switcher for agent skill/rule sets, on top of gh skill"
 readme = "README.md"
 authors = [
     { name = "Guillaume Marceau", email = "gmarceau@gmail.com" }
@@ -28,7 +28,7 @@ dev = [
 [tool.pytest.ini_options]
 addopts = "-p no:cacheprovider -m 'not live'"
 testpaths = ["tests"]
-markers = ["live: hits the network and npx; run manually with `task live`"]
+markers = ["live: hits the network through real gh; run manually with `task live`"]
 
 [tool.mypy]
 strict = true

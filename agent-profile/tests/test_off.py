@@ -3,16 +3,20 @@
 The decoy tests are the core: anything present in .agents/skills/,
 .claude/skills/ or .eca/rules/ that the profile did not install must survive
 untouched.
+
+Activation runs real `gh skill install` in a sandbox git repo (conftest.real_gh).
 """
 
+import re
 import shutil
 
 import pytest
-from conftest import FakeEngine
-from plumbum import LocalPath
+from conftest import FIXTURE_REPO, project_files
+from plumbum import LocalPath, local
 
 from agent_profile import main
-from agent_profile.apply import CLEANUP_DIRS
+from agent_profile.scope import CLEANUP_DIRS
+from agent_profile.scope import Scope
 from agent_profile.state import STATE_FILE, load_state
 
 
@@ -23,7 +27,7 @@ def run(tmp: LocalPath, *args: str) -> int:
 def _ambitious_home(tmp: LocalPath) -> LocalPath:
     home = tmp / "home"
     (home / "profiles").mkdir()
-    (home / "profiles" / "ambitious.profile").write("owner/repo@alpha\n")
+    (home / "profiles" / "ambitious.profile").write(f"{FIXTURE_REPO}@alpha\n")
     (home / "rules" / "ambitious").mkdir()
     (home / "rules" / "ambitious" / "scope.md").write("Go big.\n")
     return home
@@ -32,12 +36,18 @@ def _ambitious_home(tmp: LocalPath) -> LocalPath:
 def _project(tmp: LocalPath) -> LocalPath:
     project = tmp / "project"
     project.mkdir()
+    local["git"]("init", "-q", str(project))
     return project
+
+
+def _is_empty(project: LocalPath) -> bool:
+    """Nothing left but the sandbox's own .git."""
+    return [p.name for p in project.list()] == [".git"]
 
 
 def _activate(project: LocalPath, home: LocalPath) -> None:
     assert run(project, "--home", str(home), "ambitious") == 0
-    assert load_state(project) is not None
+    assert load_state(Scope.project(project)) is not None
 
 
 def _decoys(tmp: LocalPath) -> None:
@@ -56,13 +66,13 @@ def test_cleanup_dirs_derive_from_the_roots_deepest_first() -> None:
 
 
 def test_off_removes_exactly_the_recorded_paths(
-    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+    tmp: LocalPath, capfd: pytest.CaptureFixture[str]
 ) -> None:
     project = _project(tmp)
     _activate(project, _ambitious_home(tmp))
     _decoys(project)
     assert run(project, "off") == 0
-    assert "removed profile ambitious" in capsys.readouterr().out
+    assert "removed profile ambitious" in capfd.readouterr().out
 
     # recorded paths are gone
     assert not (project / ".agents" / "skills" / "alpha").exists()
@@ -75,6 +85,11 @@ def test_off_removes_exactly_the_recorded_paths(
     assert (project / ".agents" / "skills" / "strayskill.txt").exists()
     assert (project / ".claude" / "skills" / "decoy-skill").exists()
     assert (project / ".eca" / "rules" / "decoy-rule.md").exists()
+    assert project_files(project) == [
+        ".agents/skills/decoy-skill/SKILL.md",
+        ".agents/skills/strayskill.txt",
+        ".eca/rules/decoy-rule.md",
+    ]
 
 
 def test_off_removes_empty_dirs_and_keeps_non_empty_ones(tmp: LocalPath) -> None:
@@ -82,7 +97,7 @@ def test_off_removes_empty_dirs_and_keeps_non_empty_ones(tmp: LocalPath) -> None
     _activate(project, _ambitious_home(tmp))
     (project / ".claude" / "settings.json").write("{}\n")  # decoy one level up
     assert run(project, "off") == 0
-    assert sorted(p.name for p in project.list()) == [".claude"]
+    assert sorted(p.name for p in project.list()) == [".claude", ".git"]
     assert [p.name for p in (project / ".claude").list()] == ["settings.json"]
 
 
@@ -90,46 +105,48 @@ def test_off_leaves_the_project_empty(tmp: LocalPath) -> None:
     project = _project(tmp)
     _activate(project, _ambitious_home(tmp))
     assert run(project, "off") == 0
-    assert project.list() == []
+    assert _is_empty(project)
 
 
-def test_off_without_state_file_is_a_noop(tmp: LocalPath, capsys: pytest.CaptureFixture[str]) -> None:
+def test_off_without_state_file_is_a_noop(tmp: LocalPath, capfd: pytest.CaptureFixture[str]) -> None:
     assert run(tmp, "off") == 0
-    assert "no profile active" in capsys.readouterr().out
+    assert "no profile active" in capfd.readouterr().out
     assert not (tmp / STATE_FILE).exists()
 
 
-def test_off_is_idempotent(tmp: LocalPath, capsys: pytest.CaptureFixture[str]) -> None:
+def test_off_is_idempotent(tmp: LocalPath, capfd: pytest.CaptureFixture[str]) -> None:
     project = _project(tmp)
     _activate(project, _ambitious_home(tmp))
     assert run(project, "off") == 0
     assert run(project, "off") == 0
-    assert "no profile active" in capsys.readouterr().out
+    assert "no profile active" in capfd.readouterr().out
 
 
-def test_off_with_corrupt_state_exits_2(tmp: LocalPath, capsys: pytest.CaptureFixture[str]) -> None:
+def test_off_with_corrupt_state_exits_2(tmp: LocalPath, capfd: pytest.CaptureFixture[str]) -> None:
     (tmp / STATE_FILE).write("{oops")
     assert run(tmp, "off") == 2
-    assert STATE_FILE in capsys.readouterr().err
+    assert STATE_FILE in capfd.readouterr().err
 
 
 def test_off_with_unknown_state_version_exits_2_and_touches_nothing(
-    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+    tmp: LocalPath, capfd: pytest.CaptureFixture[str]
 ) -> None:
     (tmp / ".agents" / "skills" / "alpha").mkdir()
     (tmp / STATE_FILE).write('{"version": 3, "profile": "x", "skills": ["alpha"]}')
     assert run(tmp, "off") == 2
-    assert "by hand" in capsys.readouterr().err
+    assert "by hand" in capfd.readouterr().err
     assert (tmp / ".agents" / "skills" / "alpha").exists()
     assert (tmp / STATE_FILE).exists()
 
 
-def test_off_never_calls_the_engine(tmp: LocalPath, fake_cli_engine: FakeEngine) -> None:
+def test_off_never_runs_gh(tmp: LocalPath, capfd: pytest.CaptureFixture[str]) -> None:
     project = _project(tmp)
     _activate(project, _ambitious_home(tmp))
-    fake_cli_engine.calls.clear()
-    assert run(project, "off") == 0
-    assert fake_cli_engine.calls == []
+    capfd.readouterr()
+    with local.env(PATH="/nonexistent"):  # gh (and git) unreachable
+        assert run(project, "off") == 0
+    assert re.fullmatch(r"removed profile ambitious from .*\n", capfd.readouterr().out)
+    assert _is_empty(project)
 
 
 # --- one-command switching ------------------------------------------------
@@ -137,54 +154,56 @@ def test_off_never_calls_the_engine(tmp: LocalPath, fake_cli_engine: FakeEngine)
 
 def _two_set_home(tmp: LocalPath) -> LocalPath:
     home = _ambitious_home(tmp)
-    (home / "profiles" / "main.profile").write("owner/repo@beta\n")
+    (home / "profiles" / "main.profile").write(f"{FIXTURE_REPO}@beta\n")
     (home / "rules" / "main").mkdir()
     (home / "rules" / "main" / "everyday.md").write("Small steps.\n")
     return home
 
 
 def test_activating_another_set_switches_in_one_command(
-    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+    tmp: LocalPath, capfd: pytest.CaptureFixture[str]
 ) -> None:
     project, home = _project(tmp), _two_set_home(tmp)
     assert run(project, "--home", str(home), "main") == 0
-    capsys.readouterr()
+    capfd.readouterr()
     assert run(project, "--home", str(home), "ambitious") == 0
-    out = capsys.readouterr().out
-    assert "removed profile main" in out and "activated profile ambitious" in out
-    state = load_state(project)
+    out = capfd.readouterr().out
+    assert re.search(r"(?m)^Installed alpha \(from .*\) in \.claude/skills$", out)
+    assert re.search(r"(?m)^removed profile main from .*\nactivated profile ambitious in ", out)
+    state = load_state(Scope.project(project))
     assert state is not None and state.profile == "ambitious"
     assert not (project / ".agents" / "skills" / "beta").exists()
     assert not (project / ".eca" / "rules" / "everyday.md").exists()
     assert (project / ".claude" / "skills" / "alpha").exists()
-    assert (project / ".eca" / "rules" / "scope.md").exists()
+    assert project_files(project) == sorted([
+        ".agents/skills/alpha/SKILL.md", ".claude/skills/alpha/SKILL.md",
+        ".eca/rules/scope.md", STATE_FILE,
+    ])
     assert run(project, "off") == 0
-    assert project.list() == []
+    assert _is_empty(project)
 
 
 def test_activating_the_active_set_is_a_noop(
-    tmp: LocalPath, capsys: pytest.CaptureFixture[str], fake_cli_engine: FakeEngine
+    tmp: LocalPath, capfd: pytest.CaptureFixture[str]
 ) -> None:
     project, home = _project(tmp), _ambitious_home(tmp)
     _activate(project, home)
     before = (project / STATE_FILE).read()
     (project / ".eca" / "rules" / "scope.md").write("changed\n")
-    fake_cli_engine.calls.clear()
-    capsys.readouterr()
+    capfd.readouterr()
     assert run(project, "--home", str(home), "ambitious") == 0
-    assert "already active" in capsys.readouterr().out
-    assert fake_cli_engine.calls == []
+    assert re.fullmatch(r"profile ambitious is already active in .*\n", capfd.readouterr().out)
     assert (project / STATE_FILE).read() == before
     assert (project / ".eca" / "rules" / "scope.md").read() == "changed\n"
 
 
 def test_switching_to_an_unknown_set_keeps_the_active_one(
-    tmp: LocalPath, capsys: pytest.CaptureFixture[str]
+    tmp: LocalPath, capfd: pytest.CaptureFixture[str]
 ) -> None:
     project, home = _project(tmp), _ambitious_home(tmp)
     _activate(project, home)
     assert run(project, "--home", str(home), "nope") == 2
-    state = load_state(project)
+    state = load_state(Scope.project(project))
     assert state is not None and state.profile == "ambitious"
     assert (project / ".agents" / "skills" / "alpha").exists()
 
@@ -193,29 +212,36 @@ def test_switching_to_an_unknown_set_keeps_the_active_one(
 
 
 def test_failed_activation_leaves_a_state_file_that_off_fully_cleans(
-    tmp: LocalPath, capsys: pytest.CaptureFixture[str], fake_cli_engine: FakeEngine
+    tmp: LocalPath, capfd: pytest.CaptureFixture[str]
 ) -> None:
     project, home = _project(tmp), _ambitious_home(tmp)
-    (home / "profiles" / "ambitious.profile").write("owner/repo@alpha\nother/repo@beta\nthird/repo@gamma\n")
-    fake_cli_engine.fail_on = "other/repo@beta"
+    profile = home / "profiles" / "ambitious.profile"
+    profile.write(f"{FIXTURE_REPO}@alpha\n{FIXTURE_REPO}@nope\n{FIXTURE_REPO}@gamma\n")
     assert run(project, "--home", str(home), "ambitious") == 2
-    assert "other/repo@beta" in capsys.readouterr().err
+    captured = capfd.readouterr()
+    assert re.search(rf"agent-profile: installing '{FIXTURE_REPO}@nope' \(line 2\) failed", captured.err)
     # stopped at the failing line: gamma never attempted, rules never copied
-    assert [s for s, _ in fake_cli_engine.calls] == ["owner/repo@alpha", "other/repo@beta"]
-    state = load_state(project)
-    assert state is not None
-    assert state.installed == (
-        ".agents/skills/alpha", ".claude/skills/alpha", ".agents/skills/beta",
+    assert re.findall(r"(?m)^Installed (\S+) ", captured.out) == ["alpha", "alpha"]
+    assert project_files(project) == sorted(
+        [".agents/skills/alpha/SKILL.md", ".claude/skills/alpha/SKILL.md", STATE_FILE]
     )
+    state = load_state(Scope.project(project))
+    assert state is not None
+    assert state.installed == (".agents/skills/alpha", ".claude/skills/alpha")
     assert run(project, "off") == 0
-    assert project.list() == []
-    # and the set can be activated again afterwards
-    fake_cli_engine.fail_on = None
+    assert _is_empty(project)
+    # and the set can be activated again once the profile is fixed
+    profile.write(f"{FIXTURE_REPO}@alpha\n{FIXTURE_REPO}@gamma\n")
     assert run(project, "--home", str(home), "ambitious") == 0
+    assert project_files(project) == sorted([
+        ".agents/skills/alpha/SKILL.md", ".claude/skills/alpha/SKILL.md",
+        ".agents/skills/gamma/SKILL.md", ".claude/skills/gamma/SKILL.md",
+        ".eca/rules/scope.md", STATE_FILE,
+    ])
 
 
 def test_off_delete_failure_exits_2_keeps_state_and_rerun_completes(
-    tmp: LocalPath, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    tmp: LocalPath, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     project = _project(tmp)
     _activate(project, _ambitious_home(tmp))
@@ -225,9 +251,9 @@ def test_off_delete_failure_exits_2_keeps_state_and_rerun_completes(
 
     with monkeypatch.context() as m:
         m.setattr(shutil, "rmtree", denied)
-        capsys.readouterr()
+        capfd.readouterr()
         assert run(project, "off") == 2
-    err = capsys.readouterr().err
+    err = capfd.readouterr().err
     assert ".agents/skills/alpha" in err
     assert "Permission denied" in err
     assert "re-run `agent-profile off`" in err
@@ -236,7 +262,7 @@ def test_off_delete_failure_exits_2_keeps_state_and_rerun_completes(
     assert (project / ".agents" / "skills" / "alpha").exists()
 
     assert run(project, "off") == 0
-    assert project.list() == []
+    assert _is_empty(project)
 
 
 def test_off_resumes_after_partial_removal(tmp: LocalPath) -> None:
@@ -245,4 +271,4 @@ def test_off_resumes_after_partial_removal(tmp: LocalPath) -> None:
     _activate(project, _ambitious_home(tmp))
     shutil.rmtree(project / ".agents" / "skills" / "alpha")
     assert run(project, "off") == 0
-    assert project.list() == []
+    assert _is_empty(project)

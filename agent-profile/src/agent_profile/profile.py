@@ -2,7 +2,7 @@
 
 One GitHub `owner/repo@skill` per line. `#` starts a comment at the beginning of a
 line or after whitespace; `owner/repo#dev` is a (rejected) git ref, not a
-comment, so it cannot silently install the default branch.
+comment, so it is never silently dropped.
 """
 
 import re
@@ -16,8 +16,7 @@ from agent_profile.errors import ConfigError
 _NAME = r"[\w.-]+"
 SOURCE = re.compile(rf"(?P<repo>[A-Za-z0-9][\w.-]*/{_NAME})@(?P<skill>{_NAME})")
 """GitHub `owner/repo@skill` only: naming the skill lets activation check for
-collisions before installing. No `#ref`: no ref form works in agent-skills-cli
-v1.2.0 (live-tested)."""
+collisions before installing. No `#ref` / pinned version support yet."""
 EXPECTED = "owner/repo@skill (one GitHub skill per line; git refs like #branch are not supported)"
 SET_NAME = re.compile(r"[A-Za-z0-9][\w-]*")
 _COMMENT = re.compile(r"(^|\s)#.*$")
