@@ -321,7 +321,8 @@ HEAD-to-worktree relation; storage stays on one key,
 (defun my/hunk-notes-review-file-since-head (file)
   "Open a hunk-notes review of FILE's changes since HEAD.
 Interactive use reads FILE relative to the repository root,
-defaulting to the file at point; whatever spelling comes in is
+defaulting to the current buffer's file, or in a buffer visiting
+no file (magit) to the file at point; whatever spelling comes in is
 normalized to that relative name, so the buffer and its comment
 storage stay stable per file (`git-file:FILE').  Staged and
 unstaged changes to FILE appear together, like the working-copy
@@ -330,11 +331,13 @@ separate from the working-copy review's (`git-working-copy')."
   (interactive
    (let* ((root (or (ignore-errors (require 'magit) (magit-toplevel))
                     default-directory))
-          (at-point (or (ignore-errors (magit-file-at-point))
-                        (buffer-file-name))))
+          ;; The current buffer's file is the likeliest pick; only
+          ;; buffers without one (magit) fall back to the file at point.
+          (default (or (buffer-file-name)
+                       (ignore-errors (magit-file-at-point)))))
      (list (read-file-name "Review file since HEAD: "
                            (file-name-as-directory root)
-                           (and at-point (expand-file-name at-point root))))))
+                           (and default (expand-file-name default root))))))
   (require 'magit)                   ; magit-toplevel / magit-git-insert
   (let* ((root (magit-toplevel))
          (default-directory (or root (user-error "Not in a Git repository")))
