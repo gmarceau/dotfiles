@@ -4,3 +4,4 @@ export PATH="$PATH:$HOME/.docker/bin"
 
 eval "$(/opt/homebrew/bin/brew shellenv)"
 export PATH="$HOME/bin:$PATH"
+source ~/dotfiles/.zsh-path.sh
