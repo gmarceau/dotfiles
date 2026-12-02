@@ -50,6 +50,7 @@ function smolvm-ls() {
 }
 
 # Run a command forcing it to output color, then `less` interpreting the colors
+# Requires `brew install expect` for `unbuffer`
 function less-r () {
     unbuffer $* |less -R
 }
