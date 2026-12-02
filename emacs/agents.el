@@ -185,8 +185,15 @@ window got selected, the insertion is left as the active region."
                    (and session (eca-chat--get-last-buffer session))))
            (before (and (buffer-live-p chat) (my/eca-prompt-text chat))))
       (when target
-        (setf (eca--session-last-chat-buffer session) chat))
-      (cl-letf (((symbol-function 'eca-session) (lambda () session)))
+        ;; Not the slot accessor: this file's eager macroexpansion runs
+        ;; before eca-util defines the struct's setf expander.
+        (setf (cl-struct-slot-value 'eca--session 'last-chat-buffer session)
+              chat))
+      ;; Insert without `eca-chat--insert' emptying the undo list.
+      (cl-letf (((symbol-function 'eca-session) (lambda () session))
+                ((symbol-function 'eca-chat--insert)
+                 (lambda (&rest contents)
+                   (let ((inhibit-read-only t)) (apply #'insert contents)))))
         (apply orig args))
       (when before
         (pcase-let* ((`(,start . ,after) (my/eca-prompt-text chat))
