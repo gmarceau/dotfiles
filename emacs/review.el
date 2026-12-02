@@ -304,6 +304,53 @@ The session is the one owning the reviewed repository (see
       (ignore-errors (eca-chat-open session)))))
 (add-hook 'hunk-notes-before-send-functions #'my/hunk-notes-ensure-eca-chat)
 
+;; Batch sending: `hunk-notes-send-prompt-to-agent' works on whichever
+;; review buffer is current, so several live reviews otherwise mean
+;; visiting each one for `s'.  This loop sends them all at once, and
+;; keeps what `s' sends intact: each review stays its own prompt —
+;; metadata, commented hunks, comments — landing as its own message in
+;; the session owning that review's repository.  Reviews with no
+;; comments are skipped, and a single failure (no ECA session owns that
+;; review's repository, say) is collected and reported at the end
+;; rather than aborting the rest of the batch.
+(defun my/hunk-notes-review-buffers ()
+  "Return every live review buffer carrying at least one comment."
+  (let (buffers)
+    (dolist (buf (buffer-list))
+      (when (and (buffer-local-value 'hunk-notes-mode buf)
+                 (buffer-local-value 'hunk-notes-comments buf))
+        (push buf buffers)))
+    (nreverse buffers)))
+
+(defun my/hunk-notes-send-all-to-eca ()
+  "Send every open hunk-notes review's comments to its ECA chat.
+Each review becomes its own prompt, metadata and diff hunks included,
+sent to the session owning its repository (see
+`my/hunk-notes-ensure-eca-chat') — what typing `s' in that buffer
+would send.  Reviews without comments are skipped.  Per-buffer
+failures are reported at the end instead of aborting the batch."
+  (interactive)
+  (let ((buffers (my/hunk-notes-review-buffers))
+        (sent 0)
+        (problems nil))
+    (dolist (buf buffers)
+      (condition-case err
+          (with-current-buffer buf
+            (hunk-notes-send-prompt-to-agent 'eca)
+            (setq sent (1+ sent)))
+        ((user-error error)
+         (push (format "%s: %s" (buffer-name buf)
+                       (error-message-string err))
+               problems))))
+    (unless (or sent problems)
+      (user-error "No open review buffer has comments"))
+    (message "Sent %d review prompt%s%s"
+             sent (if (= sent 1) "" "s")
+             (if problems
+                 (format "; failed %s"
+                         (mapconcat #'identity (nreverse problems) "; "))
+               ""))))
+
 ;; Comment on agent changes without leaving magit-status: opens the
 ;; diff in a hunk-notes review buffer and prompts for the comment
 ;; there.  Reviews open in hunk-notes' own buffers (not magit's):
