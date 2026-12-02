@@ -56,6 +56,13 @@ function less-r () {
     CLICOLOR_FORCE=1 "$@" | less -R
 }
 
+# Open and in-progress beads in an epic. Usage: bd-epic <epic-id> [extra bd list flags]
+function bd-epic() {
+    local epic="$1"
+    shift
+    bd list --parent "$epic" --status open,in_progress -n 0 "$@"
+}
+
 function cpu_temp {
     sudo powermetrics --samplers smc |grep -i "CPU die temperature"
 }
