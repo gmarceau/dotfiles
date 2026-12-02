@@ -169,3 +169,153 @@ every formatter Apheleia would run on this buffer."
   :defer t
   :init (difftastic-bindings-mode 1))
 (use-package lab :defer t)
+
+;;; Beads (bd issue tracker)
+
+;; A `bead-id' thing-at-point, an expand-region stop on it,
+;; `my/beads-show-bead-at-point', `my/beads-show-beads', and clickable bead
+;; IDs in compilation buffers.  IDs are recognized only
+;; with the issue prefix of the beads database above `default-directory'
+;; (e.g. dotfiles-ee5.10), so hyphenated words don't match.
+
+(require 'thingatpt)
+
+(defvar my/bead-prefix-cache (make-hash-table :test #'equal)
+  "Beads root directory -> issue prefix, or nil when bd reports none.")
+
+(defun my/beads-root ()
+  "Directory holding the beads database for `default-directory', or nil."
+  (and (not (file-remote-p default-directory))
+       (locate-dominating-file default-directory ".beads/metadata.json")))
+
+(defun my/bead-prefix ()
+  "Issue prefix of the beads database for `default-directory', or nil."
+  (when-let* ((root (my/beads-root)))
+    (let ((prefix (gethash root my/bead-prefix-cache 'unset)))
+      (when (eq prefix 'unset)
+        (setq prefix
+              (ignore-errors
+                (let ((default-directory root))
+                  (with-temp-buffer
+                    (and (eql 0 (call-process "bd" nil '(t nil) nil
+                                              "config" "get" "issue_prefix"))
+                         (string-trim (buffer-string)))))))
+        (when (equal prefix "") (setq prefix nil))
+        (puthash root prefix my/bead-prefix-cache))
+      prefix)))
+
+(defun my/bead-id-regexp ()
+  "Regexp matching a bead ID of this project, or nil."
+  (when-let* ((prefix (my/bead-prefix)))
+    ;; Hash of 3-8 base36 chars (or a sequential number), then .N children.
+    (concat (regexp-quote prefix)
+            "-\\(?:[0-9]+\\|[a-z0-9]\\{3,8\\}\\)\\(?:\\.[0-9]+\\)*")))
+
+(defun my/bead-id-boundaries-p (start end)
+  "Non-nil if START..END is not part of a longer word or a file path."
+  (and (not (and (char-before start)
+                 (string-match-p "[[:alnum:]_/-]" (string (char-before start)))))
+       (not (and (char-after end)
+                 (string-match-p "[[:alnum:]_/-]" (string (char-after end)))))))
+
+(defun my/bounds-of-bead-id-at-point ()
+  "Bounds of the bead ID at point, for `bounds-of-thing-at-point'."
+  (when-let* ((regexp (my/bead-id-regexp)))
+    (let ((case-fold-search nil))
+      (save-excursion
+        (and (thing-at-point-looking-at regexp 40)
+             (my/bead-id-boundaries-p (match-beginning 0) (match-end 0))
+             (cons (match-beginning 0) (match-end 0)))))))
+
+(put 'bead-id 'bounds-of-thing-at-point #'my/bounds-of-bead-id-at-point)
+
+;; Expand-region stop at the whole bead ID.  Added to the default list as
+;; soon as it is built, before the mode-specific lists copy it.
+(defun my/er-mark-bead-id ()
+  "Mark the bead ID around point."
+  (when-let* ((bounds (bounds-of-thing-at-point 'bead-id)))
+    (goto-char (car bounds))
+    (set-mark (cdr bounds))))
+
+;; An ID that ends a sentence ("dotfiles-ee5.10.") still loses to a smaller
+;; expansion that includes the period, so also clamp any expansion that
+;; would pass over the ID.  (Advice runs after the original pushed the
+;; contract-region history.)
+(defun my/er-stop-at-bead-id (orig &rest args)
+  "Around `er--expand-region-1': stop at the bead ID the region is in."
+  (let* ((start (if (use-region-p) (region-beginning) (point)))
+         (end (if (use-region-p) (region-end) (point)))
+         (bounds (bounds-of-thing-at-point 'bead-id)))
+    (prog1 (apply orig args)
+      (when (and bounds
+                 (<= (car bounds) start) (<= end (cdr bounds))
+                 (not (and (= start (car bounds)) (= end (cdr bounds))))
+                 (or (< (region-beginning) (car bounds))
+                     (> (region-end) (cdr bounds))))
+        (goto-char (car bounds))
+        (set-mark (cdr bounds))))))
+
+(defvar er/try-expand-list)
+(with-eval-after-load 'er-basic-expansions
+  (setq-default er/try-expand-list
+                (append (default-value 'er/try-expand-list)
+                        '(my/er-mark-bead-id)))
+  (advice-add 'er--expand-region-1 :around #'my/er-stop-at-bead-id))
+
+(defun my/beads-compile (args &optional name-function)
+  "Run bd with ARGS (a string) in color, from the beads root.
+NAME-FUNCTION names the buffer, as in `compilation-start'."
+  (let ((default-directory (or (my/beads-root) default-directory)))
+    ;; In the command, not `compilation-environment', so `recompile' keeps
+    ;; it.  </dev/null: compile runs in a pty, where bd queries the terminal
+    ;; and waits ~4s for a reply; without a tty stdin it skips the query.
+    (compilation-start (concat "CLICOLOR_FORCE=1 bd " args " </dev/null")
+                       nil name-function)))
+
+(defun my/beads-show-bead-at-point (id)
+  "Run `bd show ID' in color, in a compilation buffer named after ID.
+Interactively, ID is the region, else the bead ID at point, else read."
+  (interactive
+   (list (or (and (use-region-p)
+                  (string-trim (buffer-substring-no-properties
+                                (region-beginning) (region-end))))
+             (thing-at-point 'bead-id t)
+             (read-string "Bead: "))))
+  (my/beads-compile (concat "show " (shell-quote-argument id))
+                    (lambda (_mode) (format "*bd show %s*" id))))
+
+(defun my/beads-show-beads ()
+  "Run `bd list' in color, in the *compilation* buffer."
+  (interactive)
+  (my/beads-compile "list"))
+
+;; Clickable bead IDs in compilation output (bd list, bd show, ...).
+(define-button-type 'my/bead-id
+  'mouse-face 'highlight
+  'follow-link t
+  'help-echo "mouse-1, RET: bd show"
+  'action (lambda (button) (my/beads-show-bead-at-point (button-label button))))
+
+(defun my/buttonize-bead-ids ()
+  "Make bead IDs in the latest compilation output into buttons."
+  (when-let* ((regexp (my/bead-id-regexp)))
+    (let ((case-fold-search nil))
+      (let ((end (point)))              ; end of the new output
+        (save-excursion
+          (goto-char compilation-filter-start)
+          (forward-line 0)              ; IDs split across output chunks
+          (while (re-search-forward regexp end t)
+            (when (my/bead-id-boundaries-p (match-beginning 0) (match-end 0))
+              ;; No underline: the color and mouse-face mark the link.  An
+              ;; explicit face, since buttons otherwise inherit `button'.
+              ;; ansi-color colors with an overlay (wins over this face) or
+              ;; a `font-lock-face', which this face would hide, so copy it.
+              (make-text-button (match-beginning 0) (match-end 0)
+                                :type 'my/bead-id
+                                'face (or (get-text-property (match-beginning 0)
+                                                             'font-lock-face)
+                                          '(:underline nil))))))))))
+
+;; Depth 90: after `ansi-color-compilation-filter' removes the escapes,
+;; which would otherwise sit against the IDs and fail the boundary check.
+(add-hook 'compilation-filter-hook #'my/buttonize-bead-ids 90)

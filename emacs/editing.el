@@ -193,29 +193,6 @@ proceed."
 
 (use-package avy :defer t)
 (use-package expand-region :defer t)
-
-;; In markdown, symbol expansion stops at the first "." of dotted names such
-;; as bead ids (triefocals-4az.14.5), then jumps to the whole sentence.  Add
-;; a step for the run of alphanumerics, "_", "." and "-" around point,
-;; without leading/trailing "." or "-" (e.g. a sentence-ending period).
-(defun my/er-mark-dotted-name ()
-  "Mark the dotted/dashed name around point, such as `proj-4az.14.5'."
-  (interactive)
-  (let* ((chars "[:alnum:]_.-")
-         (end (save-excursion (skip-chars-forward chars)
-                              (skip-chars-backward ".-") (point)))
-         (beg (save-excursion (skip-chars-backward chars)
-                              (skip-chars-forward ".-") (point))))
-    (when (< beg end)
-      (set-mark end)
-      (goto-char beg))))
-
-(with-eval-after-load 'expand-region
-  (er/enable-mode-expansions
-   'markdown-mode
-   (lambda ()
-     (setq-local er/try-expand-list
-                 (append er/try-expand-list '(my/er-mark-dotted-name))))))
 (use-package move-text :defer t)
 (use-package fzf :defer t)
 (use-package ag :defer t)
@@ -325,7 +302,7 @@ proceed."
   "m d" #'global-unset-key
   "f f" #'find-file-at-point
   "f i" #'insert-file-name
-  "f b" #'browse-url-at-point
+  "f b" #'my/beads-show-bead-at-point
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode

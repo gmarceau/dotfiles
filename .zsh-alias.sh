@@ -49,10 +49,11 @@ function smolvm-ls() {
     smolvm machine ls --json |  yq -r '.[]? | .name'
 }
 
-# Run a command forcing it to output color, then `less` interpreting the colors
-# Requires `brew install expect` for `unbuffer`
+# Run a command forcing it to output color, then `less` interpreting the colors.
+# CLICOLOR_FORCE rather than `unbuffer`: under a pty, bd (and other termenv
+# tools) query the terminal and wait ~4s for a reply that never comes.
 function less-r () {
-    unbuffer $* |less -R
+    CLICOLOR_FORCE=1 "$@" | less -R
 }
 
 function cpu_temp {
