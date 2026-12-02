@@ -166,8 +166,10 @@ With prefix N, move N chats forward (backward if negative), like
 
 ;; Clickable bead ids (triefocals-4az.14.5) in compilation output, e.g. from
 ;; `unbuffer bd show ...'.  The id prefix comes from `bd config get
-;; issue_prefix', cached per .beads root.  Buttons are underline-only
-;; overlays, so the ANSI colors underneath stay visible.  Clicking (or RET)
+;; issue_prefix', cached per .beads root.  The type inherits face
+;; `button' (underline through `link') from `default-button'; say
+;; :underline nil so there is no underline, and the ANSI colors
+;; underneath stay visible.  Clicking (or RET)
 ;; runs `bd show ID' in its own *bd ID* compilation buffer.
 (defvar my/bead-prefix-cache (make-hash-table :test #'equal)
   "Map a .beads root directory to its issue prefix, or `none'.")
@@ -186,7 +188,7 @@ With prefix N, move N chats forward (backward if negative), like
       (and (stringp prefix) (not (string-empty-p prefix)) prefix))))
 
 (define-button-type 'my/bead
-  'face '(:underline t)
+  'face '(:underline nil)
   'mouse-face 'highlight
   'follow-link t
   'help-echo "mouse-1, RET: bd show"
