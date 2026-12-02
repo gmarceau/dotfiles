@@ -125,7 +125,7 @@ With prefix N, move N chats forward (backward if negative), like
 
   (keymap-set eca-chat-mode-map "C-c C-S-l" #'eca-chat-compact)
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
-  (keymap-set eca-chat-mode-map "C-c C-!" #'eca-chat-run-shell-command)
+  (keymap-set eca-chat-mode-map "C-c M-!" #'eca-chat-run-shell-command)
   ;; C-c C-p runs compile like everywhere else; eca-chat-repeat-prompt
   ;; is redundant with M-p history.
   (keymap-set eca-chat-mode-map "C-c C-p" #'compile)
