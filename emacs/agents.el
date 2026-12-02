@@ -134,6 +134,28 @@ With prefix ARG, keep point where it was."
           (eca-chat--select-window)
           (goto-char (point-max))))))
 
+  (defun eca-chat-edit-steer ()
+    "Cancel the pending steer (or else the queued prompt) and edit it.
+Its full text goes back into the prompt, ahead of anything already
+typed there; RET steers again.  Too late if the server already
+consumed the steer."
+    (interactive)
+    (let ((session (eca-session)))
+      (eca-assert-session-running session)
+      (eca-chat--with-current-buffer (if (derived-mode-p 'eca-chat-mode)
+                                         (current-buffer)
+                                       (eca-chat--get-last-buffer session))
+        (let ((text (or eca-chat--steered-prompt eca-chat--queued-prompt
+                        (user-error "No steering or queued prompt")))
+              (typed (or (eca-chat--prompt-content) "")))
+          (if eca-chat--steered-prompt
+              (eca-chat--remove-steered-prompt session)
+            (eca-chat--remove-queued-prompt))
+          (eca-chat--set-prompt
+           (string-join (seq-remove #'string-empty-p (list text typed)) "\n"))
+          (eca-chat--select-window)
+          (goto-char (point-max))))))
+
   (defun my/eca-chat-for-buffer ()
     "Return (SESSION . CHAT) for the most recently used live chat in this repo.
 A chat qualifies when one of its session's workspace folders contains
@@ -195,6 +217,7 @@ window got selected, the insertion is left as the active region."
   (keymap-set eca-chat-mode-map "C-c C-S-l" #'eca-chat-compact)
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
   (keymap-set eca-chat-mode-map "C-c M-!" #'eca-chat-run-shell-command)
+  (keymap-set eca-chat-mode-map "C-c C-e" #'eca-chat-edit-steer)
   ;; C-c C-p runs compile like everywhere else; eca-chat-repeat-prompt
   ;; is redundant with M-p history.
   (keymap-set eca-chat-mode-map "C-c C-p" #'compile)
