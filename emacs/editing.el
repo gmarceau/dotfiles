@@ -319,6 +319,9 @@ proceed."
   "n" #'flycheck-next-error
   "f z" fzf-map
   "f j" #'jump-to-code
+  "e e" #'eca-chat-add-region-to-user-prompt
+  "e c" #'eca-chat-add-context-to-user-prompt
+  "e f" #'eca-chat-add-filepath-to-user-prompt
   "<f3>" #'eca-workspaces)
 (keymap-global-set "C-c" personal-map)
 

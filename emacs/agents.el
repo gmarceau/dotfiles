@@ -56,6 +56,8 @@
   ;; Override only the process-kill step.
   (advice-add 'eca-process-stop :override #'my-eca--graceful-process-stop))
 
+;; Defined below once eca-chat loads; this lets C-c e e load it.
+(autoload 'eca-chat-add-region-to-user-prompt "eca-chat" nil t)
 
 (with-eval-after-load 'eca-chat
   ;; F3/S-F3 cycle through every ECA chat of every session, like
@@ -117,6 +119,73 @@ With prefix N, move N chats forward (backward if negative), like
       (let ((extra (string-trim (read-string "Compact prompt (optional): "))))
         (eca-chat--send-prompt session
                                (string-trim (concat "/compact " extra))))))
+
+  (defun eca-chat-add-region-to-user-prompt (beg end &optional arg)
+    "Insert the region text literally in the chat prompt, unsent.
+With prefix ARG, keep point where it was."
+    (interactive "r\nP")
+    (unless (use-region-p) (user-error "No active region"))
+    (let ((session (eca-session))
+          (text (buffer-substring-no-properties beg end)))
+      (eca-assert-session-running session)
+      (eca-chat--with-current-buffer (eca-chat--get-last-buffer session)
+        (eca-chat--insert-prompt text)
+        (unless arg
+          (eca-chat--select-window)
+          (goto-char (point-max))))))
+
+  (defun my/eca-chat-for-buffer ()
+    "Return (SESSION . CHAT) for the most recently used live chat in this repo.
+A chat qualifies when one of its session's workspace folders contains
+the current buffer's directory."
+    (let ((dir (expand-file-name default-directory)))
+      (cl-loop for buf in (buffer-list)
+               thereis (cl-loop for session in (eca-vals eca--sessions)
+                                thereis (and (memq buf (eca-chat-buffers session))
+                                             (not (buffer-local-value 'eca-chat--closed buf))
+                                             (--some (or (f-same? it dir) (f-ancestor-of? it dir))
+                                                     (eca--session-workspace-folders session))
+                                             (cons session buf))))))
+
+  (defun my/eca-prompt-text (chat)
+    "Return (START . TEXT): CHAT's prompt start and the text from there on."
+    (with-current-buffer chat
+      (let ((start (or (eca-chat--prompt-field-start-point) (point-min))))
+        (cons start (buffer-substring-no-properties start (point-max))))))
+
+  (defun my/eca-use-repo-chat (orig &rest args)
+    "Run ORIG with ARGS against the last used chat open in this buffer's repo.
+Then mark and pulse what ORIG inserted in the prompt; when the chat
+window got selected, the insertion is left as the active region."
+    (let* ((target (my/eca-chat-for-buffer))
+           (session (if target (car target) (eca-session)))
+           (chat (if target (cdr target)
+                   (and session (eca-chat--get-last-buffer session))))
+           (before (and (buffer-live-p chat) (my/eca-prompt-text chat))))
+      (when target
+        (setf (eca--session-last-chat-buffer session) chat))
+      (cl-letf (((symbol-function 'eca-session) (lambda () session)))
+        (apply orig args))
+      (when before
+        (pcase-let* ((`(,start . ,after) (my/eca-prompt-text chat))
+                     (old (cdr before))
+                     (prefix (or (cl-mismatch old after) (length old)))
+                     (suffix (min (- (length old)
+                                     (or (cl-mismatch old after :from-end t) 0))
+                                  (- (length old) prefix)))
+                     (beg (+ start prefix))
+                     (end (+ start (- (length after) suffix))))
+          (when (< beg end)
+            (pulse-momentary-highlight-region beg end)
+            (when (eq (window-buffer) chat)
+              (push-mark beg t t)
+              (goto-char end)
+              (setq deactivate-mark nil)))))))
+
+  (dolist (fn '(eca-chat-add-context-to-user-prompt
+                eca-chat-add-filepath-to-user-prompt
+                eca-chat-add-region-to-user-prompt))
+    (advice-add fn :around #'my/eca-use-repo-chat))
 
   (keymap-global-set "<f3>" #'eca-next-chat)
   (keymap-global-set "S-<f3>" #'eca-previous-chat)
