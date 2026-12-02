@@ -205,8 +205,8 @@ LC_ALL=C diff -a before.txt <(bin/emacs-config-snapshot)
 ```
 
 The snapshot also loads the review libraries (magit, hunk-notes,
-diff-hl), so the review keymaps are covered — magit-status's
-`C-c , c`, the hunk-notes menu, diff-hl's `C-x v` prefix.
+diff-hl), so the review keymaps are covered — the `C-c ,` entry
+map, the hunk-notes menu, diff-hl's `C-x v` prefix.
 
 To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 (`--batch` alone skips early-init and package activation).
@@ -226,7 +226,7 @@ To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 | `C-c v` | view-mode | `C-c w` | agent-shell-send-dwim |
 | `C-c y` | flyspell buffer | `C-c 0` | insert console log line |
 | `C-c h` / `C-c C-h` | highlight phrase / regexp | `C-c k` | Claude Code prefix |
-| `C-c ,` | hunk-notes review entry points (`w`/`r`/`m`; more on `o`) | `C-c C-p` | compile |
+| `C-c ,` | hunk-notes review entry points (`w`/`u`/`i`/`h`/`r`/`m`; more on `o`) | `C-c C-p` | compile |
 | `C-c -` / `C-c =` | text scale down / up | `C-c TAB` | set tab width (prefix arg) |
 | `C-c <up>` / `C-c <down>` | up-list (pushes) / pop back | | |
 | `C-c m b` | bind last macro to a key (session; `C-x C-k b`) | `C-c m d` | global-unset-key |
@@ -282,18 +282,20 @@ diff-hl's own keys, active in every file buffer (and repeatable —
 | `C-x v s` (or `S`) | stage the hunk at point (region: choose hunks) |
 
 Start a review with hunk-notes — the same `C-c ,` prefix its review
-buffers use (inside a review buffer, the review menu wins):
+buffers use (inside a review buffer or a magit diff, where hunk-notes
+is on, its own keys win — `C-c , s` sends, `C-c , r` resolves):
 
 | Key | Command |
 |---|---|
-| `C-c , w` | review the working copy in a hunk-notes buffer: staged and unstaged together (`git diff HEAD`) |
 | `C-c , r` | review any git revision |
-| `C-c , m` | from magit-status or a magit diff, review the commit at point in its own buffer (keyed by the commit); from a plain diff buffer, start a review in place; inside a review buffer, errors politely — `C-c , w` / `C-c , o m` instead |
+| `C-c , m` | from magit-status or a magit diff, review the commit at point in its own buffer (keyed by the commit); from a plain diff buffer, start a review in place; inside a review buffer, errors politely — `C-c , w` / `C-c , r` instead |
 | `C-c , o f` | review one file's changes since HEAD (staged and unstaged together) |
 | `C-c , o r` | review a git range (`base..target`, e.g. an agent's whole branch) |
 | `C-c , o d` | review the diff buffer you are in (any unified diff) |
-| `C-c , o m` / `C-c , o M` | magit: the commit at point / a range |
-| `C-c , c` (magit-status only) | open the diff at point in a review buffer and comment on its first hunk: a commit line (or a file/hunk inside an expanded commit in the log) reviews that commit, a file under Staged/Unstaged reviews that file since HEAD, the Unstaged header reviews the working copy |
+| `C-c , w` / `u` / `i` / `h` | review all changes since HEAD / unstaged / staged (**i**ndex) / last commit |
+
+All four open on the file and line at point: a magit file or hunk, or
+the file you are visiting.
 
 Point the fringe bars at a revision — after an agent commits, `C-x v r`
 (**r**eference) keeps the bars showing its changes. Capital for every
@@ -327,10 +329,11 @@ revision at point is the default:
   point them at any revision with `C-x v r` (`diff-hl-set-reference-rev-in-project`).
 - **hunk-notes** keeps the comments, persisted locally per diff. Magit and
   other diff buffers start annotatable automatically; sending the prompt
-  opens the ECA chat if none is open. `C-c , c` in magit-status opens the
-  review for the commit or file at point and goes straight to the comment
-  prompt. Every review keeps its own comments, keyed by its review key
-  under `~/.emacs.d/hunk-notes/reviews/` — the working copy
-  (`git-working-copy`), a single file (`git-file:<file>`), a commit
+  opens the ECA chat if none is open. `C-c , u` / `i` / `h` open the
+  unstaged, staged or last-commit diff at the file and line at point.
+  Every review keeps its own comments, keyed by its review key under
+  `~/.emacs.d/hunk-notes/reviews/` — the working copy
+  (`git-working-copy`), unstaged (`git-unstaged`), staged
+  (`git-staged`), a single file (`git-file:<file>`), a commit
   (`git-revision:<full-sha>`), a range (`git-range:<base>..<target>`) —
   so a comment made in one review does not show in another.

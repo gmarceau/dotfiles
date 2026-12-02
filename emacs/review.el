@@ -33,21 +33,21 @@
 (keymap-set vc-prefix-map "R" #'diff-hl-set-reference-rev)
 
 ;; The `C-c ,' prefix hunk-notes' own buffers use; elsewhere it starts a
-;; review (inside a review buffer the review menu wins).  The secondary
-;; The `C-c ,' prefix hunk-notes' own buffers use; elsewhere it starts a
-;; review (inside a review buffer the review menu wins).  The secondary
+;; review (inside a review buffer or a magit diff, where hunk-notes is
+;; on, its menu wins on the keys it binds).  The secondary
 ;; entry points live one level down on `o': a single file since HEAD,
-;; the git range, any diff buffer, and magit's commit/range.
+;; the git range and any diff buffer.
 (defvar-keymap my/hunk-notes-entry-map
   :doc "Start a hunk-notes review."
   "w" #'my/hunk-notes-review-working-copy
+  "u" #'my/hunk-notes-review-unstaged
+  "i" #'my/hunk-notes-review-staged
+  "h" #'my/hunk-notes-review-last-commit
   "r" #'hunk-notes-git-review-revision
   "m" #'my/hunk-notes-magit-review-current
   "o f" #'my/hunk-notes-review-file-since-head
   "o r" #'hunk-notes-git-review-range
-  "o d" #'hunk-notes-current-diff-buffer
-  "o m" #'hunk-notes-magit-review-commit
-  "o M" #'hunk-notes-magit-review-range)
+  "o d" #'hunk-notes-current-diff-buffer)
 
 ;;; hunk-notes
 
@@ -66,17 +66,17 @@
 ;; Shadow "m" in hunk-notes' own map with a wrapper that errors in
 ;; review buffers, and route the entry map's "m" through the same
 ;; wrapper; from magit-status (no hunk-notes-mode there) it still
-;; delegates to the real review.  C-c , o m opens a fresh buffer and
+;; delegates to the real review.  C-c , r opens a fresh buffer and
 ;; was always safe.
 (defun my/hunk-notes-magit-review-current ()
   "Start (or resume) a hunk-notes review for the magit buffer at point.
 In a review buffer — a diff-mode buffer with hunk-notes already
 on — error instead: re-running the magit review would re-key the
 current review to magit:<buffer-name> and orphan its comments.
-C-c , w reviews the working copy; C-c , o m another revision."
+C-c , w reviews the working copy; C-c , r another revision."
   (interactive)
   (if (and (derived-mode-p 'diff-mode) hunk-notes-mode)
-      (user-error "Already in a review buffer — C-c , w to review the working copy, C-c , o m for another revision")
+      (user-error "Already in a review buffer — C-c , w to review the working copy, C-c , r for another revision")
     (hunk-notes-magit-review-current)))
 
 (with-eval-after-load 'hunk-notes
@@ -351,18 +351,16 @@ failures are reported at the end instead of aborting the batch."
                          (mapconcat #'identity (nreverse problems) "; "))
                ""))))
 
-;; Comment on agent changes without leaving magit-status: opens the
-;; diff in a hunk-notes review buffer and prompts for the comment
-;; there.  Reviews open in hunk-notes' own buffers (not magit's):
-;; their comment storage is keyed by revision, while magit's
-;; revision/diff buffers share one diff-id ("magit:<buffer-name>"),
-;; which goes stale when magit reuses a buffer for another commit.
-(defun my/hunk-notes--goto-first-hunk-line ()
-  "Move point to the first changed or context line of the first hunk."
-  (goto-char (point-min))
-  (unless (re-search-forward "^@@" nil t)
-    (user-error "No changed lines in this diff"))
-  (forward-line 1))
+(defun my/hunk-notes--git-output (&rest args)
+  "Return the output of `git ARGS' run in `default-directory'."
+  (require 'magit)                     ; magit-git-insert
+  (with-temp-buffer
+    (apply #'magit-git-insert args)
+    (buffer-string)))
+
+(defun my/hunk-notes--has-hunk-p (diff)
+  "Return non-nil when the DIFF text has at least one hunk."
+  (string-match-p "^@@" diff))
 
 (defun my/hunk-notes-review-working-copy ()
   "Review the working copy against HEAD with `git diff HEAD'.
@@ -371,22 +369,18 @@ Staged and unstaged changes appear together, unlike
 skips what is staged).  Metadata mirrors the per-file reviews
 (base HEAD, target working-copy), so the prompt shows the same
 HEAD-to-worktree relation; storage stays on one key,
-`git-working-copy'."
+`git-working-copy'.  A clean working copy errors, opening nothing.
+Opens on the file and line at point, like C-c , u / i / h."
   (interactive)
-  (require 'magit)                     ; magit-toplevel / magit-git-insert
-  (let* ((root (magit-toplevel))
-         (default-directory (or root (user-error "Not in a Git repository")))
-         (diff (with-temp-buffer
-                 (magit-git-insert "diff" "--no-ext-diff" "HEAD" "--")
-                 (buffer-string))))
-    (hunk-notes-open-diff-buffer
-     "*hunk-notes git working copy*"
-     diff
-     :repo-root root
-     :backend 'git
-     :base-revision "HEAD"
-     :target-revision "working-copy"
-     :diff-id "git-working-copy")))
+  (my/hunk-notes--open-at-location
+   (lambda ()
+     (my/hunk-notes--review-git-diff
+      "*hunk-notes git working copy*"
+      '("diff" "--no-ext-diff" "HEAD" "--")
+      "No changes since HEAD"
+      :base-revision "HEAD"
+      :target-revision "working-copy"
+      :diff-id "git-working-copy"))))
 
 (defun my/hunk-notes-review-file-since-head (file)
   "Open a hunk-notes review of FILE's changes since HEAD.
@@ -408,21 +402,13 @@ separate from the working-copy review's (`git-working-copy')."
      (list (read-file-name "Review file since HEAD: "
                            (file-name-as-directory root)
                            (and default (expand-file-name default root))))))
-  (require 'magit)                   ; magit-toplevel / magit-git-insert
-  (let* ((root (magit-toplevel))
-         (default-directory (or root (user-error "Not in a Git repository")))
-         (rel (file-relative-name (expand-file-name file default-directory)
-                                  default-directory))
-         (diff (with-temp-buffer
-                 (magit-git-insert "diff" "--no-ext-diff" "HEAD" "--" rel)
-                 (buffer-string))))
-    (unless (and diff (string-match-p "\\(^\\|\n\\)@@" diff))
-      (user-error "No changes to %s since HEAD" rel))
-    (hunk-notes-open-diff-buffer
+  (require 'magit)                     ; magit-toplevel
+  (let* ((root (or (magit-toplevel) (user-error "Not in a Git repository")))
+         (rel (file-relative-name (expand-file-name file root) root)))
+    (my/hunk-notes--review-git-diff
      (format "*hunk-notes git HEAD -- %s*" rel)
-     diff
-     :repo-root root
-     :backend 'git
+     (list "diff" "--no-ext-diff" "HEAD" "--" rel)
+     (format "No changes to %s since HEAD" rel)
      :base-revision "HEAD"
      :target-revision "working-copy"
      :diff-id (format "git-file:%s" rel))))
@@ -431,93 +417,150 @@ separate from the working-copy review's (`git-working-copy')."
   "Signal a user-error unless REV's patch has at least one hunk.
 `git show --format=fuller --stat --patch' emits no patch for merge
 and empty commits, so reviewing one would pop up a buffer holding
-only the commit message and then error at the first hunk, leaving
-that useless buffer behind.  Check `git show --format= --patch'
+only the commit message.  Check `git show --format= --patch'
 for a hunk header before anything opens."
-  (require 'magit)                     ; magit-git-insert
-  (unless (with-temp-buffer
-            (magit-git-insert "show" "--format=" "--patch" rev)
-            (goto-char (point-min))
-            (re-search-forward "^@@" nil t))
+  (unless (my/hunk-notes--has-hunk-p
+           (my/hunk-notes--git-output "show" "--format=" "--patch" rev))
     (user-error "No changes to review in %s" rev)))
 
-(defun my/hunk-notes-review-and-comment (buf)
-  "In review buffer BUF, jump to the first hunk and comment on it.
-The tail of the magit-status comment command: point goes to the
-first changed line, then `hunk-notes-comment-dwim' reads the
-comment body, as `C-c , c' does in a review buffer.
+;; Three diffs, each in its own hunk-notes review buffer: C-c , u the
+;; unstaged changes (`git diff'), C-c , i the staged ones, the index
+;; (`git diff --cached'), and C-c , h the last commit (HEAD).  Not
+;; C-c , s for staged: in review buffers and magit diffs, where
+;; hunk-notes is on, its own C-c , s (send) wins.  Each opens on the
+;; file point was on — in a magit buffer, or the file a buffer visits —
+;; and on the same line number when point was in a magit hunk or a
+;; file.  Review buffers rather than magit's own diff buffers: magit's
+;; share one diff-id ("magit:<buffer-name>") for whatever they show,
+;; while these keep stable storage keys — git-unstaged, git-staged,
+;; git-revision:<full-sha>.
+(defun my/hunk-notes--magit-location ()
+  "Return (FILE LINE) for point in a magit buffer, or nil off a file.
+LINE is the new-side line number when point is in a hunk, else nil."
+  (when-let* ((file (magit-file-at-point)))
+    (let ((section (magit-current-section)))
+      (list file (and (magit-section-match 'hunk section)
+                      (magit-diff-hunk-line section nil))))))
 
-A review with no hunks (a clean working copy, or a commit that
-slipped past the pre-check) is killed again rather than left
-behind the \"No changed lines in this diff\" error."
-  (with-current-buffer buf
-    (condition-case err
-        (my/hunk-notes--goto-first-hunk-line)
-      (user-error
-       (kill-buffer buf)
-       (signal (car err) (cdr err))))
-    (call-interactively #'hunk-notes-comment-dwim)))
+(defun my/hunk-notes--file-location ()
+  "Return (FILE LINE) for the file this buffer shows, or nil.
+`magit-file-relative-name' also covers indirect buffers and magit
+blob buffers; LINE counts from the start of the file, ignoring any
+narrowing."
+  (when-let* ((file (magit-file-relative-name)))
+    (list file (line-number-at-pos nil t))))
 
-(defun my/hunk-notes-comment-from-magit-status ()
-  "Open the diff at point in a review buffer and comment on it.
-On a commit line, open that commit's review — the same buffer `C-c ,
-m' uses, so the comments live together.  A file or hunk inside an
-expanded commit in the status log reviews that commit the same
-way.  On a file (or hunk inside it) under Staged or Unstaged
-changes, open a review of that file's changes since HEAD, at its
-first hunk; on the Unstaged section header, review the working
-copy.
+(defun my/hunk-notes--location-at-point ()
+  "Return (FILE LINE) for point, or nil when point is on no file.
+FILE is relative to the repository root; LINE may be nil.  See
+`my/hunk-notes--magit-location' and `my/hunk-notes--file-location'."
+  (require 'magit)                     ; magit-file-at-point etc.
+  (if (derived-mode-p 'magit-mode)
+      (my/hunk-notes--magit-location)
+    (my/hunk-notes--file-location)))
 
-Errors: a merge or empty commit has no hunks to comment on —
-\"No changes to review in <rev>\" before anything opens.  An
-untracked file cannot be diffed yet — \"Untracked file: stage it
-first, then comment\".  Point on the Staged section header errors
-(\"Point is not on a staged file\"): a header is not a file, so
-comment on the files under it; only the Unstaged header reviews
-the whole working copy.  Anywhere else, \"Point is not on a
-commit or a changed file\"."
+(defun my/hunk-notes--diff-file-bounds (file)
+  "Return (START . END) of FILE's part of this buffer's diff, or nil.
+START is its `diff --git' line, END the next one or `point-max'.
+Names git quotes (non-ASCII, tab, quote, backslash) are not
+unquoted, so they are not found."
+  (save-excursion
+    (goto-char (point-min))
+    (when (re-search-forward
+           (concat "^diff --git a/.* b/" (regexp-quote file) "$") nil t)
+      (cons (pos-bol)
+            (if (re-search-forward "^diff --git " nil t)
+                (pos-bol)
+              (point-max))))))
+
+(defun my/hunk-notes--hunk-line-position (line end)
+  "Return the first diff line before END whose new-side number is >= LINE.
+Scan the hunks from point; removed lines have no new-side number,
+so they are skipped.  Nil when every hunk ends before LINE."
+  (save-excursion
+    (catch 'found
+      (while (re-search-forward "^@@ -[0-9,]+ \\+\\([0-9]+\\)" end t)
+        (let ((new (string-to-number (match-string 1))))
+          (forward-line 1)
+          (while (and (< (point) end)
+                      (memq (char-after) '(?\s ?- ?+ ?\\)))
+            (when (memq (char-after) '(?\s ?+))
+              (when (>= new line) (throw 'found (point)))
+              (setq new (1+ new)))
+            (forward-line 1)))))))
+
+(defun my/hunk-notes--diff-position (file line)
+  "Return where FILE's LINE is in this buffer's unified diff, or nil.
+The first non-removed line of FILE whose new-side number is at
+least LINE; FILE's `diff --git' header when LINE is nil or past
+its hunks.  Nil when FILE is not in the diff."
+  (when-let* ((bounds (my/hunk-notes--diff-file-bounds file)))
+    (or (and line
+             (save-excursion
+               (goto-char (car bounds))
+               (my/hunk-notes--hunk-line-position line (cdr bounds))))
+        (car bounds))))
+
+(defun my/hunk-notes--open-at-location (open)
+  "Call OPEN, then go to the file and line at point in its buffer.
+See `my/hunk-notes--location-at-point'.
+OPEN opens a review buffer and returns it.  Point stays at the top
+when the file is not in that diff."
+  (pcase-let* ((`(,file ,line) (my/hunk-notes--location-at-point))
+               (buf (funcall open)))
+    (with-current-buffer buf
+      (goto-char (or (and file (my/hunk-notes--diff-position file line))
+                     (point-min))))
+    buf))
+
+(defun my/hunk-notes--review-git-diff (name args empty-message &rest metadata)
+  "Review the output of `git ARGS' in review buffer NAME.
+Signal a user-error with EMPTY-MESSAGE when it has no hunk, before
+any buffer opens.  METADATA goes to `hunk-notes-open-diff-buffer'
+along with the repository root."
+  (require 'magit)                     ; magit-toplevel
+  (let* ((root (magit-toplevel))
+         (default-directory (or root (user-error "Not in a Git repository")))
+         (diff (apply #'my/hunk-notes--git-output args)))
+    (unless (my/hunk-notes--has-hunk-p diff)
+      (user-error "%s" empty-message))
+    (apply #'hunk-notes-open-diff-buffer name diff
+           :repo-root root :backend 'git metadata)))
+
+(defun my/hunk-notes-review-unstaged ()
+  "Review the unstaged changes (`git diff'), at the file and line at point."
   (interactive)
-  (let* ((section (magit-current-section))
-         (buf (cond
-               ((magit-commit-at-point)
-                (my/hunk-notes--require-commit-patches
-                 (magit-commit-at-point))
-                (hunk-notes-magit-review-current))
-               ;; A file or hunk inside an expanded commit in the log:
-               ;; review the commit it belongs to (magit-diff--dwim's
-               ;; parent-chain idiom).
-               ((and section (magit-section-match [file commit] section))
-                (let ((rev (oref (oref section parent) value)))
-                  (my/hunk-notes--require-commit-patches rev)
-                  (hunk-notes-git-review-revision rev)))
-               ((and section (magit-section-match [hunk file commit] section))
-                (let ((rev (oref (oref (oref section parent) parent) value)))
-                  (my/hunk-notes--require-commit-patches rev)
-                  (hunk-notes-git-review-revision rev)))
-               ((magit-section-match [* untracked])
-                (user-error "Untracked file: stage it first, then comment"))
-               ((magit-section-match [* unstaged])
-                (let ((file (magit-file-at-point)))
-                  (if file
-                      (my/hunk-notes-review-file-since-head file)
-                    (my/hunk-notes-review-working-copy))))
-               ((magit-section-match [* staged])
-                (let ((file (magit-file-at-point)))
-                  (if file
-                      (my/hunk-notes-review-file-since-head file)
-                    (user-error "Point is not on a staged file"))))
-               (t
-                (user-error "Point is not on a commit or a changed file")))))
-    (my/hunk-notes-review-and-comment buf)))
+  (my/hunk-notes--open-at-location
+   (lambda ()
+     (my/hunk-notes--review-git-diff
+      "*hunk-notes git unstaged*"
+      '("diff" "--no-ext-diff" "--")
+      "No unstaged changes"
+      :base-revision "index"
+      :target-revision "working-copy"
+      :diff-id "git-unstaged"))))
 
-(with-eval-after-load 'magit
-  ;; C-c , c comments on the commit or file at point; the rest of the
-  ;; C-c , prefix keeps its global meaning (the entry map as parent).
-  (keymap-set magit-status-mode-map "C-c ,"
-              (let ((map (make-sparse-keymap)))
-                (set-keymap-parent map my/hunk-notes-entry-map)
-                (keymap-set map "c" #'my/hunk-notes-comment-from-magit-status)
-                map)))
+(defun my/hunk-notes-review-staged ()
+  "Review the staged changes (`git diff --cached'), at the file and line at point."
+  (interactive)
+  (my/hunk-notes--open-at-location
+   (lambda ()
+     (my/hunk-notes--review-git-diff
+      "*hunk-notes git staged*"
+      '("diff" "--no-ext-diff" "--cached" "--")
+      "Nothing staged"
+      :base-revision "HEAD"
+      :target-revision "index"
+      :diff-id "git-staged"))))
+
+(defun my/hunk-notes-review-last-commit ()
+  "Review the last commit (HEAD), at the file and line at point.
+The same review as `C-c , r HEAD': keyed by HEAD's full SHA."
+  (interactive)
+  (my/hunk-notes--open-at-location
+   (lambda ()
+     (my/hunk-notes--require-commit-patches "HEAD")
+     (hunk-notes-git-review-revision "HEAD"))))
 
 ;;; Key bindings
 

@@ -1,9 +1,8 @@
 ;;; review-test.el --- Tests for review.el -*- lexical-binding: t -*-
 
 ;; Run: emacs -Q --batch -l ~/dotfiles/emacs/review-test.el -f ert-run-tests-batch-and-exit
-;; Each test works in its own temporary git repository and
-;; `hunk-notes-comment-dwim' is stubbed, so no comment is written and
-;; nothing is sent to an agent.  The expected storage keys are computed
+;; Each test works in its own temporary git repository; nothing is
+;; sent to an agent.  The expected storage keys are computed
 ;; with plain `git rev-parse', not with the code under test.
 
 ;;; Code:
@@ -25,13 +24,7 @@
 (defvar review-test-root nil
   "Root of the temporary repository the current test is running in.")
 
-(defvar review-test-comment-buffer nil
-  "Buffer the `hunk-notes-comment-dwim' stub ran in, nil if never called.")
-
-(defvar review-test-comment-line nil
-  "Line content at point when the `hunk-notes-comment-dwim' stub ran.")
-
-(defvar review-test-dispatch-files
+(defvar review-test-status-files
   '(("seed.txt" . "seed\n")
     ("d.txt" . "d 1\nd 2\nd 3\nd 4\nd 5\nd 6\nd 7\nd 8\n")))
 
@@ -86,22 +79,6 @@ independently of the code under test."
       (process-file "git" nil t nil "rev-parse" rev)
       (string-trim (buffer-string)))))
 
-(defmacro review-test-comment-spy (&rest body)
-  "Run BODY with `hunk-notes-comment-dwim' stubbed out.
-Record the buffer and the line at point the stub is called on."
-  (declare (indent 0))
-  `(let (review-test-comment-buffer review-test-comment-line)
-     (cl-letf (((symbol-function 'hunk-notes-comment-dwim)
-                ;; call-interactively insists on a command, so the stub
-                ;; carries an interactive form.
-                (lambda (&rest _)
-                  (interactive)
-                  (setq review-test-comment-buffer (current-buffer)
-                        review-test-comment-line (buffer-substring
-                                                  (line-beginning-position)
-                                                  (line-end-position))))))
-       ,@body)))
-
 (defun review-test-review-buffers ()
   "The review buffers hunk-notes review commands have created."
   (seq-filter (##string-prefix-p "*hunk-notes" (buffer-name %))
@@ -116,14 +93,6 @@ Fail the surrounding test when THUNK does not signal one."
   "Open a magit-status buffer on the test repository."
   (magit-status-setup-buffer review-test-root))
 
-(defun review-test-magit-log-patch ()
-  "Open a `magit-log' buffer of the test repository showing diffs.
-With -p, magit washes each commit's patch into file and hunk sections
-nested under the commit section — the [file commit] / [hunk file
-commit] sections `my/hunk-notes-comment-from-magit-status' dispatches
-on."
-  (magit-log-setup-buffer (list "HEAD") '("-p" "--patch" "-n256") '()))
-
 (defun review-test-lines (changed)
   "Return fifteen lines \"line N\", with the lines in CHANGED marked.
 Two marks on opposite ends of the file give `git diff' two distinct
@@ -134,8 +103,8 @@ hunks (with the default three lines of context they would merge)."
                  (format "line %d" index)))
              (number-sequence 1 15) "\n"))
 
-(defun review-test-dispatch-fixture ()
-  "Finish the dispatch fixture: empty commit, staged, unstaged, untracked."
+(defun review-test-status-fixture ()
+  "Finish the status fixture: empty commit, staged, unstaged, untracked."
   ;; Nothing is staged yet, so --allow-empty really commits nothing.
   (review-test-git "commit" "--quiet" "--allow-empty" "-m" "commit-two")
   (review-test-write "s.txt" "staged line one\nstaged line two\n")
@@ -173,213 +142,180 @@ hunks (with the default three lines of context they would merge)."
                    "No changes to calm.txt since HEAD"))
     (should (null (review-test-review-buffers)))))
 
-;;;; my/hunk-notes-comment-from-magit-status, dispatch by section
+;;;; Unstaged / staged / last-commit diffs from magit-status
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/commit-line-reviews-the-commit ()
-  (review-test-with-repo review-test-dispatch-files
+(defun review-test-status-goto (file-re line-re)
+  "In the current magit-status buffer, go to LINE-RE inside FILE-RE.
+Expand the file section first so its hunks are visible; LINE-RE nil
+leaves point on the file line."
+  (goto-char (point-min))
+  (re-search-forward file-re)
+  (beginning-of-line)
+  (magit-section-show (magit-current-section))
+  (when line-re
+    (re-search-forward line-re)
+    (beginning-of-line)))
+
+(defun review-test-current-line (buffer)
+  "The line at BUFFER's point."
+  (with-current-buffer buffer
+    (buffer-substring-no-properties (pos-bol) (pos-eol))))
+
+(ert-deftest my/hunk-notes-review-unstaged/opens-on-the-magit-line ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
     (let* ((status (review-test-magit-status))
-           (sha (review-test-rev-parse "HEAD")))
-      (review-test-comment-spy
-        (with-current-buffer status
-          (goto-char (point-min))
-          ;; The status header ("Head:     main commit-one") also
-          ;; contains the message; anchored to the hashed log line.
-          (re-search-forward "^[0-9a-f]+ main commit-one$")
-          (my/hunk-notes-comment-from-magit-status))
-        (should review-test-comment-buffer)
-        (should (equal (buffer-name review-test-comment-buffer)
-                       (format "*hunk-notes git %s*" sha)))
-        ;; Canonicalized: keyed by the full sha — not the short one the
-        ;; status buffer shows, not a per-buffer magit:<name> key.
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-diff-id)
-                       (format "git-revision:%s" sha)))
-        ;; The comment command put point on the first changed line.
-        (should-not (string-prefix-p "@@" review-test-comment-line))))))
+           (review (with-current-buffer status
+                     (review-test-status-goto "^modified\\s-+d.txt$"
+                                              "^\\+d 2 changed$")
+                     (my/hunk-notes-review-unstaged))))
+      (should (equal (buffer-name review) "*hunk-notes git unstaged*"))
+      (with-current-buffer review
+        (should hunk-notes-mode)
+        (should (equal hunk-notes-diff-id "git-unstaged"))
+        ;; Plain `git diff': the staged s.txt is not in it.
+        (should-not (string-search "s.txt" (buffer-string))))
+      (should (equal (review-test-current-line review) "+d 2 changed")))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/empty-commit-errors-leaves-no-buffer ()
-  (review-test-with-repo review-test-dispatch-files
-    (review-test-dispatch-fixture)
-    ;; commit-two is empty; in the log -p buffer its commit section is
-    ;; the first one, under point-min.
-    (let ((log (review-test-magit-log-patch)))
-      (review-test-comment-spy
-        (with-current-buffer log
-          (goto-char (point-min))
-          (should (equal (review-test-error-message
-                          (lambda ()
-                            (my/hunk-notes-comment-from-magit-status)))
-                         (format "No changes to review in %s"
-                                 ;; The error cites the revision the
-                                 ;; buffer at point names.
-                                 (magit-commit-at-point)))))
-        (should (null review-test-comment-buffer))
-        (should (null (review-test-review-buffers)))))))
+(ert-deftest my/hunk-notes-review-staged/opens-on-the-magit-line ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let* ((status (review-test-magit-status))
+           (review (with-current-buffer status
+                     (review-test-status-goto "^new file\\s-+s.txt$"
+                                              "^\\+staged line two$")
+                     (my/hunk-notes-review-staged))))
+      (should (equal (buffer-name review) "*hunk-notes git staged*"))
+      (with-current-buffer review
+        (should (equal hunk-notes-diff-id "git-staged"))
+        (should-not (string-search "d 2 changed" (buffer-string))))
+      (should (equal (review-test-current-line review) "+staged line two")))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/file-in-expanded-commit-reviews-the-commit ()
-  "A file inside an expanded log commit reviews that commit.
-So magit's log -p sections [file commit] do not strand access to the
-comments of `C-c , m' on the commit line itself."
-  (review-test-with-repo review-test-dispatch-files
-    (let* ((log (review-test-magit-log-patch))
-           (sha (review-test-rev-parse "HEAD"))
-           commit file)
-      (with-current-buffer log
-        (goto-char (point-min))
-        (re-search-forward "^[0-9a-f]+ commit-one$")
-        (setq commit (magit-current-section))
-        (should (magit-section-match 'commit commit))
-        (setq file (car (oref commit children)))
-        (should (magit-section-match '[file commit] file))
-        (goto-char (oref file start)))
-      (review-test-comment-spy
-        (with-current-buffer log
-          (my/hunk-notes-comment-from-magit-status))
-        (should review-test-comment-buffer)
-        (should (equal (buffer-name review-test-comment-buffer)
-                       (format "*hunk-notes git %s*" sha)))
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-diff-id)
-                       (format "git-revision:%s" sha)))))))
+(ert-deftest my/hunk-notes-review-staged/file-line-lands-on-file-header ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let* ((status (review-test-magit-status))
+           (review (with-current-buffer status
+                     (review-test-status-goto "^new file\\s-+s.txt$" nil)
+                     (my/hunk-notes-review-staged))))
+      (should (equal (review-test-current-line review)
+                     "diff --git a/s.txt b/s.txt")))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/hunk-in-expanded-commit-reviews-the-commit ()
-  "A hunk inside an expanded log commit reviews that commit."
-  (review-test-with-repo review-test-dispatch-files
-    (let* ((log (review-test-magit-log-patch))
-           (sha (review-test-rev-parse "HEAD"))
-           commit file hunk)
-      (with-current-buffer log
-        (goto-char (point-min))
-        (re-search-forward "^[0-9a-f]+ commit-one$")
-        (setq commit (magit-current-section))
-        (setq file (car (oref commit children)))
-        (should (magit-section-match '[file commit] file))
-        (setq hunk (car (oref file children)))
-        (should (magit-section-match '[hunk file commit] hunk))
-        (goto-char (oref hunk start)))
-      (review-test-comment-spy
-        (with-current-buffer log
-          (my/hunk-notes-comment-from-magit-status))
-        (should review-test-comment-buffer)
-        (should (equal (buffer-name review-test-comment-buffer)
-                       (format "*hunk-notes git %s*" sha)))
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-diff-id)
-                       (format "git-revision:%s" sha)))))))
+(ert-deftest my/hunk-notes-review-working-copy/opens-on-the-magit-line ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let* ((status (review-test-magit-status))
+           (review (with-current-buffer status
+                     (review-test-status-goto "^new file\\s-+s.txt$"
+                                              "^\\+staged line two$")
+                     (my/hunk-notes-review-working-copy))))
+      (should (equal (buffer-name review) "*hunk-notes git working copy*"))
+      (should (equal (review-test-current-line review) "+staged line two")))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/untracked-file-errors ()
-  (review-test-with-repo review-test-dispatch-files
-    (review-test-dispatch-fixture)
+(ert-deftest my/hunk-notes-review-unstaged/file-not-in-diff-stays-at-top ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let* ((status (review-test-magit-status))
+           (review (with-current-buffer status
+                     (review-test-status-goto "^new file\\s-+s.txt$" nil)
+                     (my/hunk-notes-review-unstaged))))
+      (should (= (with-current-buffer review (point)) 1)))))
+
+(ert-deftest my/hunk-notes-review-unstaged/from-a-file-buffer-opens-on-its-line ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let ((review (with-current-buffer
+                      (find-file-noselect (expand-file-name "d.txt" review-test-root))
+                    (goto-char (point-min))
+                    (forward-line 1)    ; line 2, "d 2 changed"
+                    ;; Narrowed: the line still counts from the file's top.
+                    (narrow-to-region (pos-bol) (point-max))
+                    (my/hunk-notes-review-unstaged))))
+      (should (equal (buffer-name review) "*hunk-notes git unstaged*"))
+      (should (equal (review-test-current-line review) "+d 2 changed")))))
+
+(ert-deftest my/hunk-notes-review-staged/from-a-plain-buffer-opens-at-top ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let ((review (with-temp-buffer
+                    (setq default-directory review-test-root)
+                    (my/hunk-notes-review-staged))))
+      (should (equal (buffer-name review) "*hunk-notes git staged*"))
+      (should (= (with-current-buffer review (point)) 1)))))
+
+(ert-deftest my/hunk-notes-review-staged/nothing-staged-errors-leaves-no-buffer ()
+  (review-test-with-repo review-test-status-files
     (let ((status (review-test-magit-status)))
-      (review-test-comment-spy
-        (with-current-buffer status
-          (goto-char (point-min))
-          (re-search-forward "^Untracked files")
-          (magit-section-toggle (magit-current-section))
-          (re-search-forward "untracked.txt")
-          (beginning-of-line)
-          (should (equal (review-test-error-message
-                          (lambda ()
-                            (my/hunk-notes-comment-from-magit-status)))
-                         "Untracked file: stage it first, then comment")))
-        (should (null review-test-comment-buffer))
-        (should (null (review-test-review-buffers)))))))
+      (with-current-buffer status
+        (should (equal (review-test-error-message
+                        #'my/hunk-notes-review-staged)
+                       "Nothing staged")))
+      (should (null (review-test-review-buffers))))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/staged-file-reviews-file-since-head ()
-  (review-test-with-repo review-test-dispatch-files
-    (review-test-dispatch-fixture)
-    (let ((status (review-test-magit-status)))
-      (review-test-comment-spy
-        (with-current-buffer status
-          (goto-char (point-min))
-          (re-search-forward "^new file\\s-+s.txt$")
-          (my/hunk-notes-comment-from-magit-status))
-        (should review-test-comment-buffer)
-        (should (equal (buffer-name review-test-comment-buffer)
-                       "*hunk-notes git HEAD -- s.txt*"))
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-diff-id)
-                       "git-file:s.txt"))
-        (should (string-prefix-p "+staged" review-test-comment-line))))))
+(ert-deftest my/hunk-notes-review-last-commit/keyed-by-sha-lands-on-line-number ()
+  (review-test-with-repo review-test-status-files
+    (review-test-write "d.txt" "d 1\nd 2\nd 3\nd 4\nd 5 committed\nd 6\nd 7\nd 8\n")
+    (review-test-git "commit" "--quiet" "-am" "commit-two")
+    (review-test-write "d.txt" "d 1\nd 2 changed\nd 3\nd 4\nd 5 committed\nd 6\nd 7\nd 8\n")
+    (let* ((sha (review-test-rev-parse "HEAD"))
+           (status (review-test-magit-status))
+           (review (with-current-buffer status
+                     (review-test-status-goto "^modified\\s-+d.txt$"
+                                              "^\\+d 2 changed$")
+                     (my/hunk-notes-review-last-commit))))
+      (should (equal (buffer-name review) (format "*hunk-notes git %s*" sha)))
+      (with-current-buffer review
+        (should (equal hunk-notes-diff-id (format "git-revision:%s" sha))))
+      ;; "d 2 changed" is not in the commit; its line 2 is.
+      (should (equal (review-test-current-line review) " d 2")))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/staged-header-errors ()
-  (review-test-with-repo review-test-dispatch-files
-    (review-test-dispatch-fixture)
-    (let ((status (review-test-magit-status)))
-      (review-test-comment-spy
-        (with-current-buffer status
-          (goto-char (point-min))
-          ;; re-search-forward with a ^ anchor: plain search-forward
-          ;; would land inside "Unstaged changes" (case-fold-search
-          ;; matches "staged changes" there).
-          (re-search-forward "^Staged changes")
-          (should (equal (review-test-error-message
-                          (lambda ()
-                            (my/hunk-notes-comment-from-magit-status)))
-                         "Point is not on a staged file")))
-        (should (null review-test-comment-buffer))
-        (should (null (review-test-review-buffers)))))))
+(ert-deftest my/hunk-notes--diff-position/first-kept-line-at-or-past-line ()
+  (with-temp-buffer
+    (insert "diff --git a/f b/f\n--- a/f\n+++ b/f\n"
+            "@@ -1,3 +1,3 @@\n a\n-old\n+new\n c\n")
+    (let ((line-at (lambda (line)
+                     (buffer-substring-no-properties
+                      (goto-char (my/hunk-notes--diff-position "f" line))
+                      (pos-eol)))))
+      (should (equal (funcall line-at 2) "+new"))
+      (should (equal (funcall line-at 3) " c"))
+      ;; Past every hunk, or no line: the file header.
+      (should (equal (funcall line-at 9) "diff --git a/f b/f"))
+      (should (equal (funcall line-at nil) "diff --git a/f b/f")))
+    (should (null (my/hunk-notes--diff-position "g" 1)))
+    ;; With a second file after f, a line past f's hunks still stops at
+    ;; f's header rather than running into g.
+    (goto-char (point-max))
+    (insert "diff --git a/g b/g\n--- a/g\n+++ b/g\n@@ -1 +1 @@\n-x\n+y\n")
+    (should (equal (buffer-substring-no-properties
+                    (goto-char (my/hunk-notes--diff-position "f" 9)) (pos-eol))
+                   "diff --git a/f b/f"))
+    (should (equal (buffer-substring-no-properties
+                    (goto-char (my/hunk-notes--diff-position "g" 1)) (pos-eol))
+                   "+y"))
+    ;; A path with a directory matches on its b/ side.
+    (insert "diff --git a/sub/x b/sub/x\n--- a/sub/x\n+++ b/sub/x\n"
+            "@@ -1 +1 @@\n-p\n+q\n")
+    (should (equal (buffer-substring-no-properties
+                    (goto-char (my/hunk-notes--diff-position "sub/x" 1)) (pos-eol))
+                   "+q"))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/unstaged-file-reviews-file-since-head ()
-  (review-test-with-repo review-test-dispatch-files
-    (review-test-dispatch-fixture)
-    (let ((status (review-test-magit-status)))
-      (review-test-comment-spy
-        (with-current-buffer status
-          (goto-char (point-min))
-          (re-search-forward "^modified\\s-+d.txt$")
-          (my/hunk-notes-comment-from-magit-status))
-        (should review-test-comment-buffer)
-        (should (equal (buffer-name review-test-comment-buffer)
-                       "*hunk-notes git HEAD -- d.txt*"))
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-diff-id)
-                       "git-file:d.txt"))
-        ;; Point went to the first changed or context line of the
-        ;; first hunk — not to its @@ header.
-        (should-not (string-prefix-p "@@" review-test-comment-line))
-        (should (string-search "d 2 changed"
-                               (with-current-buffer review-test-comment-buffer
-                                 (buffer-string))))))))
+(ert-deftest my/hunk-notes-review-last-commit/empty-head-errors-leaves-no-buffer ()
+  (review-test-with-repo review-test-status-files
+    ;; The status fixture's HEAD, commit-two, is an empty commit.
+    (review-test-status-fixture)
+    (with-current-buffer (review-test-magit-status)
+      (should (equal (review-test-error-message
+                      #'my/hunk-notes-review-last-commit)
+                     "No changes to review in HEAD")))
+    (should (null (review-test-review-buffers)))))
 
-(ert-deftest my/hunk-notes-comment-from-magit-status/unstaged-header-reviews-working-copy ()
-  (review-test-with-repo review-test-dispatch-files
-    (review-test-dispatch-fixture)
-    (let ((status (review-test-magit-status)))
-      (review-test-comment-spy
-        (with-current-buffer status
-          (goto-char (point-min))
-          (re-search-forward "^Unstaged changes")
-          (beginning-of-line)
-          (my/hunk-notes-comment-from-magit-status))
-        (should review-test-comment-buffer)
-        (should (equal (buffer-name review-test-comment-buffer)
-                       "*hunk-notes git working copy*"))
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-diff-id)
-                       "git-working-copy"))
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-base-revision)
-                       "HEAD"))
-        (should (equal (with-current-buffer review-test-comment-buffer
-                         hunk-notes-target-revision)
-                       "working-copy"))))))
-
-(ert-deftest my/hunk-notes-comment-from-magit-status/elsewhere-errors ()
-  (review-test-with-repo review-test-dispatch-files
-    (let ((status (review-test-magit-status)))
-      (review-test-comment-spy
-        (with-current-buffer status
-          ;; Point above every section: no section at point, so no
-          ;; branch of the dispatch can fire.
-          (goto-char (point-min))
-          (beginning-of-line)
-          (should (equal (review-test-error-message
-                          (lambda ()
-                            (my/hunk-notes-comment-from-magit-status)))
-                         "Point is not on a commit or a changed file")))
-        (should (null review-test-comment-buffer))
-        (should (null (review-test-review-buffers)))))))
+(ert-deftest my/hunk-notes-review-working-copy/clean-tree-errors-leaves-no-buffer ()
+  (review-test-with-repo review-test-status-files
+    (should (equal (review-test-error-message
+                    #'my/hunk-notes-review-working-copy)
+                   "No changes since HEAD"))
+    (should (null (review-test-review-buffers)))))
 
 ;;;; Keymap resolution
 
@@ -413,30 +349,41 @@ comments of `C-c , m' on the commit line itself."
                 'diff-hl-set-reference-rev-in-project))
     (should (eq (key-binding (kbd "C-x v R")) 'diff-hl-set-reference-rev))))
 
-(ert-deftest review-keymaps/magit-status-bindings-resolve-through-the-entry-map ()
-  ;; C-c , c is magit-status's own comment command; the rest of the
-  ;; prefix falls through to the entry map, the parent of the sparse
-  ;; map review.el binds on magit-status-mode-map.
-  (should (eq (keymap-lookup magit-status-mode-map "C-c , c")
-              'my/hunk-notes-comment-from-magit-status))
-  (should (eq (keymap-lookup magit-status-mode-map "C-c , w")
-              'my/hunk-notes-review-working-copy))
-  (should (eq (keymap-lookup magit-status-mode-map "C-c , m")
-              'my/hunk-notes-magit-review-current))
-  (should (eq (keymap-lookup magit-status-mode-map "C-c , o f")
-              'my/hunk-notes-review-file-since-head))
-  (should (eq (keymap-lookup magit-status-mode-map "C-c , o m")
-              'hunk-notes-magit-review-commit)))
+(ert-deftest review-keymaps/diff-keys-are-global-and-reach-magit-status ()
+  ;; C-c , u / i / h live in the entry map, so they work everywhere;
+  ;; magit-status binds no C-c , of its own to shadow them.
+  (should (eq (keymap-lookup global-map "C-c , u")
+              'my/hunk-notes-review-unstaged))
+  (should (eq (keymap-lookup global-map "C-c , i")
+              'my/hunk-notes-review-staged))
+  (should (eq (keymap-lookup global-map "C-c , h")
+              'my/hunk-notes-review-last-commit))
+  (should-not (keymap-lookup magit-status-mode-map "C-c ,"))
+  (review-test-with-repo review-test-status-files
+    (with-current-buffer (review-test-magit-status)
+      (should (eq (key-binding (kbd "C-c , u"))
+                  'my/hunk-notes-review-unstaged))
+      (should-not (key-binding (kbd "C-c , c")))
+      (should (eq (key-binding (kbd "C-c , m"))
+                  'my/hunk-notes-magit-review-current))
+      (should-not (key-binding (kbd "C-c , o m"))))))
 
 (ert-deftest review-keymaps/in-a-review-buffer-minor-mode-precedes ()
-  (review-test-with-repo review-test-dispatch-files
+  (review-test-with-repo review-test-status-files
+    ;; Something to review: a clean working copy opens no buffer.
+    (review-test-status-fixture)
     (let ((review (my/hunk-notes-review-working-copy)))
       (with-current-buffer review
         (should (equal (buffer-name) "*hunk-notes git working copy*"))
         (should (equal hunk-notes-diff-id "git-working-copy"))
         (should hunk-notes-mode)
-        ;; hunk-notes' own map shadows personal-map's whole C-c ,
-        ;; prefix inside its review buffers.
+        ;; hunk-notes' own map wins on the keys it binds — s sends
+        ;; rather than reviewing staged changes, hence C-c , i for
+        ;; those; the rest of C-c , falls through to the entry map.
+        (should (eq (key-binding (kbd "C-c , s"))
+                    'hunk-notes-send-prompt-to-agent))
+        (should (eq (key-binding (kbd "C-c , i"))
+                    'my/hunk-notes-review-staged))
         (should (eq (key-binding (kbd "C-c , c")) 'hunk-notes-comment-dwim))
         (should (eq (key-binding (kbd "C-c , o f"))
                     'my/hunk-notes-review-file-since-head))
@@ -473,7 +420,7 @@ session with ID owning FOLDERs.  Nothing talks to an ECA server."
 
 (ert-deftest review-eca/pins-the-session-owning-the-reviewed-worktree ()
   "From worktree X's review, the send goes to X's session, not another."
-  (review-test-with-repo review-test-dispatch-files
+  (review-test-with-repo review-test-status-files
     (let* ((main (directory-file-name review-test-root))
            (wt (expand-file-name "wt" review-test-root)))
       (review-test-git "worktree" "add" "--quiet" "-b" "side" wt)
@@ -508,7 +455,7 @@ session with ID owning FOLDERs.  Nothing talks to an ECA server."
 
 (ert-deftest review-eca/no-owning-session-refuses-to-send ()
   "With no session for the reviewed repo, error instead of misrouting."
-  (review-test-with-repo review-test-dispatch-files
+  (review-test-with-repo review-test-status-files
     (review-test-write "d.txt" "changed\n")
     (review-test-with-eca-sessions ((s-other 1 (make-temp-name "/tmp/elsewhere-")))
       (with-current-buffer (my/hunk-notes-review-working-copy)
