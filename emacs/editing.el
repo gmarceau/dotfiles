@@ -343,9 +343,11 @@ proceed."
   "n" #'flycheck-next-error
   "f z" fzf-map
   "f j" #'jump-to-code
-  "e e" #'eca-chat-add-region-to-user-prompt
-  "e c" #'eca-chat-add-context-to-user-prompt
-  "e f" #'eca-chat-add-filepath-to-user-prompt
+  "e e" #'eca-chat-add-region-to-user-prompt    ; exact text, pasted
+  "e @" #'eca-chat-add-context-to-user-prompt   ; @ = "attach" the content, will
+                                        ; be sent under a <file> </file>
+                                        ; as a part of the prompt
+  "e #" #'eca-chat-add-filepath-to-user-prompt  ; # = anchor, as in a URL: points, agent reads it
   "<f3>" #'eca-workspaces)
 (keymap-global-set "C-c" personal-map)
 
