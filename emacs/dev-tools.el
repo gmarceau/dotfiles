@@ -208,8 +208,9 @@ every formatter Apheleia would run on this buffer."
   "Regexp matching a bead ID of this project, or nil."
   (when-let* ((prefix (my/bead-prefix)))
     ;; Hash of 3-8 base36 chars (or a sequential number), then .N children.
+    ;; \> so a hash starting with a digit (arch-5st) isn't cut to arch-5.
     (concat (regexp-quote prefix)
-            "-\\(?:[0-9]+\\|[a-z0-9]\\{3,8\\}\\)\\(?:\\.[0-9]+\\)*")))
+            "-\\(?:[0-9]+\\>\\|[a-z0-9]\\{3,8\\}\\)\\(?:\\.[0-9]+\\)*")))
 
 (defun my/bead-id-boundaries-p (start end)
   "Non-nil if START..END is not part of a longer word or a file path."
