@@ -266,7 +266,9 @@ every formatter Apheleia would run on this buffer."
 (defun my/beads-compile (args &optional name-function)
   "Run bd with ARGS (a string) in color, from the beads root.
 NAME-FUNCTION names the buffer, as in `compilation-start'."
-  (let ((default-directory (or (my/beads-root) default-directory)))
+  (let ((default-directory (or (my/beads-root) default-directory))
+        ;; Keep the window at the top of bd's output.
+        (compilation-scroll-output nil))
     ;; In the command, not `compilation-environment', so `recompile' keeps
     ;; it.  </dev/null: compile runs in a pty, where bd queries the terminal
     ;; and waits ~4s for a reply; without a tty stdin it skips the query.
