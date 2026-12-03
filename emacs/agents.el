@@ -190,6 +190,11 @@ leave point after what ORIG inserted in the prompt, unmarked."
         ;; before eca-util defines the struct's setf expander.
         (setf (cl-struct-slot-value 'eca--session 'last-chat-buffer session)
               chat))
+      ;; Outside the prompt, ORIG would insert at the end of its first line.
+      (when before
+        (with-current-buffer chat
+          (unless (eca-chat--point-at-prompt-field-p)
+            (goto-char (point-max)))))
       ;; Insert without `eca-chat--insert' emptying the undo list.
       (cl-letf (((symbol-function 'eca-session) (lambda () session))
                 ((symbol-function 'eca-chat--insert)
