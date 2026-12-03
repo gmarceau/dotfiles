@@ -184,7 +184,8 @@ leave point after what ORIG inserted in the prompt, unmarked."
            (session (if target (car target) (eca-session)))
            (chat (if target (cdr target)
                    (and session (eca-chat--get-last-buffer session))))
-           (before (and (buffer-live-p chat) (my/eca-prompt-text chat))))
+           (before (and (buffer-live-p chat) (my/eca-prompt-text chat)))
+           (chat-point (and before (with-current-buffer chat (point)))))
       (when target
         ;; Not the slot accessor: this file's eager macroexpansion runs
         ;; before eca-util defines the struct's setf expander.
@@ -211,8 +212,13 @@ leave point after what ORIG inserted in the prompt, unmarked."
                                   (- (length old) prefix)))
                      (beg (+ start prefix))
                      (end (+ start (- (length after) suffix))))
-          (when (and (< beg end) (eq (window-buffer) chat))
-            (goto-char end))))))
+          (cond ((and (< beg end) (eq (window-buffer) chat))
+                 (goto-char end))
+                ;; Nothing inserted: undo the jump to the prompt.
+                ((equal old after)
+                 (with-current-buffer chat (goto-char chat-point))
+                 (message "Nothing to add to the ECA prompt from %s"
+                          (buffer-name source))))))))
 
   (dolist (fn '(eca-chat-add-context-to-user-prompt
                 eca-chat-add-filepath-to-user-prompt
