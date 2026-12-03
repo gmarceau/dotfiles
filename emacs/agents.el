@@ -129,7 +129,7 @@ With prefix ARG, keep point where it was."
           (text (buffer-substring-no-properties beg end)))
       (eca-assert-session-running session)
       (eca-chat--with-current-buffer (eca-chat--get-last-buffer session)
-        (eca-chat--insert-prompt text)
+        (eca-chat--insert-prompt (concat text " "))
         (unless arg
           (eca-chat--select-window)
           (goto-char (point-max))))))
@@ -177,9 +177,10 @@ the current buffer's directory."
 
   (defun my/eca-use-repo-chat (orig &rest args)
     "Run ORIG with ARGS against the last used chat open in this buffer's repo.
-Then mark and pulse what ORIG inserted in the prompt; when the chat
-window got selected, the insertion is left as the active region."
-    (let* ((target (my/eca-chat-for-buffer))
+Then deactivate the source region; when the chat window got selected,
+leave point after what ORIG inserted in the prompt, unmarked."
+    (let* ((source (current-buffer))
+           (target (my/eca-chat-for-buffer))
            (session (if target (car target) (eca-session)))
            (chat (if target (cdr target)
                    (and session (eca-chat--get-last-buffer session))))
@@ -195,6 +196,7 @@ window got selected, the insertion is left as the active region."
                  (lambda (&rest contents)
                    (let ((inhibit-read-only t)) (apply #'insert contents)))))
         (apply orig args))
+      (with-current-buffer source (deactivate-mark))
       (when before
         (pcase-let* ((`(,start . ,after) (my/eca-prompt-text chat))
                      (old (cdr before))
@@ -204,12 +206,8 @@ window got selected, the insertion is left as the active region."
                                   (- (length old) prefix)))
                      (beg (+ start prefix))
                      (end (+ start (- (length after) suffix))))
-          (when (< beg end)
-            (pulse-momentary-highlight-region beg end)
-            (when (eq (window-buffer) chat)
-              (push-mark beg t t)
-              (goto-char end)
-              (setq deactivate-mark nil)))))))
+          (when (and (< beg end) (eq (window-buffer) chat))
+            (goto-char end))))))
 
   (dolist (fn '(eca-chat-add-context-to-user-prompt
                 eca-chat-add-filepath-to-user-prompt
