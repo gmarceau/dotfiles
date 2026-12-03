@@ -63,7 +63,14 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 ;; ido for every other completing-read prompt (C-h f, magit, lsp...).
 (use-package ido-completing-read+
   :demand t
-  :config (ido-ubiquitous-mode 1))
+  :config
+  (ido-ubiquitous-mode 1)
+  ;; Ido treats a REQUIRE-MATCH function (Emacs 30+, e.g. magit's new
+  ;; branch name) as "must match", so no new name can be entered.
+  (define-advice ido-completing-read+ (:around (orig &rest args) function-require-match)
+    (if (functionp (nth 3 args))
+        (apply ido-cr+-fallback-function args)
+      (apply orig args))))
 ;; ido for M-x, most recently used commands first.
 (use-package amx
   :demand t
