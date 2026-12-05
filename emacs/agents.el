@@ -230,6 +230,29 @@ leave point after what ORIG inserted in the prompt, unmarked."
   (keymap-global-set "S-<f8>" #'eca-chat-go-to-next-attention-in-project)
   (keymap-global-set "<f8>" #'eca-chat-go-to-next-attention)
 
+  ;; Keep the *eca-workspaces* dashboard's point on the chat we are in,
+  ;; whenever a window starts showing an ECA chat (F3, switch-buffer...).
+  (defun my-eca-workspaces-follow-chat (&optional frame)
+    "Move *eca-workspaces* point to the line of FRAME's selected chat."
+    (when-let* ((dash (get-buffer eca-workspaces-buffer-name))
+                (chat (window-buffer (frame-selected-window frame)))
+                (chat-id (and (not (eq chat dash))
+                              (buffer-local-value 'eca-chat--id chat))))
+      (with-current-buffer dash
+        (when-let* ((pos (save-excursion
+                           (goto-char (point-min))
+                           (let (found)
+                             (while (and (not found) (not (eobp)))
+                               (if (equal chat-id (get-text-property
+                                                   (point) 'eca-workspaces-chat-id))
+                                   (setq found (point))
+                                 (forward-line 1)))
+                             found))))
+          (goto-char pos)
+          (dolist (win (get-buffer-window-list dash nil t))
+            (set-window-point win pos))))))
+  (add-hook 'window-buffer-change-functions #'my-eca-workspaces-follow-chat)
+
   (keymap-set eca-chat-mode-map "C-c C-S-l" #'eca-chat-compact)
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
   (keymap-set eca-chat-mode-map "C-c M-!" #'eca-chat-run-shell-command)
