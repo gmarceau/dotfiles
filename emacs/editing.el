@@ -218,7 +218,17 @@ proceed."
   (advice-add 'er/contract-region :after #'my/er-keep-point))
 
 (use-package move-text :defer t)
-(use-package fzf :defer t)
+(use-package fzf
+  :defer t
+  :config
+  ;; Without projectile, `fzf' searches `default-directory', so files
+  ;; outside the current buffer's subdirectory never show up.  Search
+  ;; the project root, like fzf run at the root in a shell.
+  (define-advice fzf (:around (orig &rest args) search-from-project-root)
+    (let ((default-directory (if-let* ((project (project-current)))
+                                 (project-root project)
+                               default-directory)))
+      (apply orig args))))
 (use-package ag :defer t)
 
 ;; Emacs's own regexp searches (C-x p g, dired-do-find-regexp) use ag.

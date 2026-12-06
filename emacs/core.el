@@ -50,7 +50,12 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 
 (use-package exec-path-from-shell
   :demand t
-  :config (exec-path-from-shell-initialize))
+  :config
+  ;; FZF_DEFAULT_COMMAND is set in ~/.zshrc (oh-my-zsh fzf plugin), which
+  ;; only an interactive shell reads.
+  (setq exec-path-from-shell-arguments '("-l" "-i"))
+  (add-to-list 'exec-path-from-shell-variables "FZF_DEFAULT_COMMAND")
+  (exec-path-from-shell-initialize))
 
 
 ;; Temporary tripwire for the NS redisplay freeze; see the file.
