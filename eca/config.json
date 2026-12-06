@@ -1,0 +1,84 @@
+{
+  "providers": {
+    "inco": {
+      "api": "openai-chat",
+      "url": "https://api.inco.ai",
+      "completionUrlRelativePath": "/v1/chat/completions",
+      "key": "${file:~/.config/eca/inco.key}",
+      "models": {
+        "glm-5.3": {
+          "modelName": "glm-5.3",
+          "variants": {
+            "low": {
+              "reasoning_effort": "low"
+            },
+            "high": {
+              "reasoning_effort": "high"
+            },
+            "max": {
+              "reasoning_effort": "max"
+            }
+          }
+        },
+        "glm-5.3-flash": {
+          "modelName": "glm-5.3-flash"
+        },
+        "deepseek-v4.1-flash": {
+          "modelName": "deepseek-v4.1-flash"
+        },
+        "glm-5.3-flash:batch": {
+          "modelName": "glm-5.3-flash:batch"
+        },
+        "minimax-m3.1-flash": {
+          "modelName": "minimax-m3.1-flash"
+        },
+        "minimax-m3.1-flash:fast": {
+          "modelName": "minimax-m3.1-flash:fast"
+        },
+        "kimi-k3.1-pro:standard": {
+          "modelName": "kimi-k3.1-pro:standard"
+        },
+        "kimi-k3.1-pro:fast": {
+          "modelName": "kimi-k3.1-pro:fast"
+        },
+        "glm-5.3-flash:fast": {
+          "modelName": "glm-5.3-flash:fast"
+        },
+        "deepseek-v4.1-flash:fast": {
+          "modelName": "deepseek-v4.1-flash:fast"
+        }
+      }
+    }
+  },
+  "defaultModel": "inco/glm-5.3-flash:fast",
+  "rules": [
+    {
+      "path": "~/.agents/rules"
+    }
+  ],
+  "toolCall": {
+    "approval": {
+      "byDefault": "ask"
+    }
+  },
+  "hooks": {
+    "cc-safety-net": {
+      "type": "preToolCall",
+      "matcher": "eca__shell_command",
+      "visible": false,
+      "description": "Block destructive shell commands via cc-safety-net",
+      "actions": [
+        {
+          "type": "shell",
+          "file": "/Users/gmarceau/code/cc-safety-net-for-eca-dev/run.sh"
+        }
+      ]
+    }
+  },
+  "mcpServers": {
+    "kagi": {
+      "url": "https://mcp.kagi.com/mcp",
+      "clientId": "393794653092071821"
+    }
+  }
+}

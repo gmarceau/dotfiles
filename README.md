@@ -20,3 +20,13 @@ Every option lives in `custom.el`, which Customize owns (variables,
 theme, font, safe local variables). Change them with `M-x customize-variable`
 (or `setopt` in a machine-specific `init.el`), not with `setopt` or
 `use-package :custom` in the shared topic files.
+
+## ECA setup
+
+ECA's config lives in `eca/config.json`. The Inco API key stays in
+`~/.config/eca/inco.key`, outside the repo, and the config refers to it with
+`${file:...}`. Link it:
+
+```sh
+ln -s ~/dotfiles/eca/config.json ~/.config/eca/config.json
+```
