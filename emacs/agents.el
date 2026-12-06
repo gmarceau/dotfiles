@@ -225,6 +225,46 @@ leave point after what ORIG inserted in the prompt, unmarked."
                 eca-chat-add-region-to-user-prompt))
     (advice-add fn :around #'my/eca-use-repo-chat))
 
+  (defun my/eca-shift-undo-list (list delta)
+    "Shift the buffer positions in undo LIST by DELTA, in place.
+In place, so `pending-undo-list' and `undo-equiv-table', which share
+LIST's conses, stay consistent."
+    (cl-loop for cell on list
+             for e = (car cell)
+             do (pcase e
+                  ((pred integerp) (setcar cell (+ e delta)))
+                  (`(,(pred integerp) . ,(pred integerp))
+                   (setcar e (+ (car e) delta))
+                   (setcdr e (+ (cdr e) delta)))
+                  (`(,(pred stringp) . ,(and pos (pred integerp)))
+                   (setcdr e (if (< pos 0) (- pos delta) (+ pos delta))))
+                  (`(nil ,_ ,_ ,(pred integerp) . ,(pred integerp))
+                   (let ((range (nthcdr 3 e)))
+                     (setcar range (+ (car range) delta))
+                     (setcdr range (+ (cdr range) delta))))
+                  (`(apply ,(pred integerp) ,(pred integerp) ,(pred integerp) . ,_)
+                   (let ((range (nthcdr 2 e)))
+                     (setcar range (+ (car range) delta))
+                     (setcar (cdr range) (+ (cadr range) delta)))))))
+
+  (defun my/eca-keep-prompt-undo (orig &rest args)
+    "Run ORIG with ARGS, keeping the prompt's undo history.
+`eca-chat--refresh-context' redraws the context line through
+`eca-chat--insert', which empties `buffer-undo-list'.  The idle cursor
+tracker calls it whenever point or the region moves in the last
+visited file, so C-c e e/@/# followed by C-_ found nothing to undo.
+The entries only cover the prompt, after the context line, so shift
+them by how much the redraw moved the prompt."
+    (let ((undo buffer-undo-list)
+          (start (eca-chat--prompt-field-start-point)))
+      (prog1 (apply orig args)
+        (when-let* (((consp undo))
+                    (start)
+                    (new-start (eca-chat--prompt-field-start-point)))
+          (my/eca-shift-undo-list undo (- new-start start))
+          (setq buffer-undo-list undo)))))
+  (advice-add 'eca-chat--refresh-context :around #'my/eca-keep-prompt-undo)
+
   (keymap-global-set "<f3>" #'eca-next-chat)
   (keymap-global-set "S-<f3>" #'eca-previous-chat)
   (keymap-global-set "S-<f8>" #'eca-chat-go-to-next-attention-in-project)
