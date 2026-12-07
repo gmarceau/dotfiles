@@ -7,6 +7,14 @@
 ;; the C-x v prefix.
 (use-package diff-hl
   :demand t
+  ;; diff-hl's defaults (green4, red3, blue3) barely show against the
+  ;; dark background; swap in bright, high-contrast colors per hunk
+  ;; type.  The outline is the foreground and the fill is the
+  ;; background; setting both gives solid bars, not hollow brackets.
+  :custom-face
+  (diff-hl-insert ((t (:foreground "#50fa7b" :background "#50fa7b"))))
+  (diff-hl-delete ((t (:foreground "#ff5555" :background "#ff5555"))))
+  (diff-hl-change ((t (:foreground "#bd93f9" :background "#bd93f9"))))
   :config
   ;; Staging is the most used: C-x v s, over VC's vc-create-tag (unused
   ;; here).  diff-hl's own C-x v S still works too.  In diff-hl's map,
