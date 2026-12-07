@@ -173,8 +173,8 @@ every formatter Apheleia would run on this buffer."
 ;;; Beads (bd issue tracker)
 
 ;; A `bead-id' thing-at-point, an expand-region stop on it,
-;; `my/beads-show-bead-at-point', `my/beads-show-beads', and clickable bead
-;; IDs in compilation buffers.  IDs are recognized only
+;; `my/beads-show-bead-at-point', `my/beads-show-bead', `my/beads-show-beads',
+;; and clickable bead IDs in compilation buffers.  IDs are recognized only
 ;; with the issue prefix of the beads database above `default-directory'
 ;; (e.g. dotfiles-ee5.10), so hyphenated words don't match.
 
@@ -275,8 +275,13 @@ NAME-FUNCTION names the buffer, as in `compilation-start'."
     (compilation-start (concat "CLICOLOR_FORCE=1 bd " args " </dev/null")
                        nil name-function)))
 
+(defun my/beads-show-bead-run (id)
+  "Run `bd show ID' in color, in a compilation buffer named after ID."
+  (my/beads-compile (concat "show " (shell-quote-argument id))
+                    (lambda (_mode) (format "*bd show %s*" id))))
+
 (defun my/beads-show-bead-at-point (id)
-  "Run `bd show ID' in color, in a compilation buffer named after ID.
+  "Run `bd show ID' for the bead in the region, at point, or read.
 Interactively, ID is the region, else the bead ID at point, else read."
   (interactive
    (list (or (and (use-region-p)
@@ -284,8 +289,46 @@ Interactively, ID is the region, else the bead ID at point, else read."
                                 (region-beginning) (region-end))))
              (thing-at-point 'bead-id t)
              (read-string "Bead: "))))
-  (my/beads-compile (concat "show " (shell-quote-argument id))
-                    (lambda (_mode) (format "*bd show %s*" id))))
+  (my/beads-show-bead-run id))
+
+(defun my/beads-list-candidates ()
+  "The beads `bd list' shows, as (ID . SUBJECT) pairs, or nil.
+Nil when there is no beads database, no prefix, or bd fails; SUBJECT
+is the rest of the line (priority and title)."
+  (when-let* ((regexp (my/bead-id-regexp))
+              (root (my/beads-root)))
+    (let ((default-directory root)
+          pairs)
+      (with-temp-buffer
+        ;; `call-process' pipes, so like with </dev/null in
+        ;; `my/beads-compile', bd skips its terminal query.
+        (call-process "bd" nil '(t nil) nil "list")
+        (goto-char (point-min))
+        (while (< (point) (point-max))
+          (let ((end (line-end-position)))
+            (when (re-search-forward regexp end t)
+              (push (cons (match-string-no-properties 0)
+                          (string-trim (buffer-substring (match-end 0) end)))
+                    pairs)))
+          (forward-line 1))
+        (nreverse pairs)))))
+
+(defun my/beads-show-bead (id)
+  "Prompt for a bead ID with completion, then `my/beads-show-bead-run' it.
+Candidates are `bd list'\'s IDs, annotated with their subject line.
+When candidates can't be built, fall back to plain `read-string'."
+  (interactive
+   (let ((candidates (my/beads-list-candidates)))
+     (list (if candidates
+               (completing-read
+                "Bead: "
+                (completion-table-with-metadata
+                 (mapcar #'car candidates)
+                 `((annotation-function
+                    . ,(lambda (candidate)
+                         (cdr (assoc candidate candidates)))))))
+             (read-string "Bead: ")))))
+  (my/beads-show-bead-run id))
 
 (defun my/beads-show-beads ()
   "Run `bd list' in color, in the *compilation* buffer."

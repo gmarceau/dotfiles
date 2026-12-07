@@ -337,6 +337,7 @@ proceed."
   "f f" #'find-file-at-point
   "f i" #'insert-file-name
   "f b" #'my/beads-show-bead-at-point
+  "f B" #'my/beads-show-bead
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode
