@@ -225,6 +225,28 @@ leave point after what ORIG inserted in the prompt, unmarked."
                 eca-chat-add-region-to-user-prompt))
     (advice-add fn :around #'my/eca-use-repo-chat))
 
+  ;; Upstream only builds a lines range out of an active region, so
+  ;; `C-c e #' with no mark sends a bare filepath and the agent reads
+  ;; the whole file even though we mean "look here".  When there is
+  ;; no region, anchor the filepath to the line at point: fake a
+  ;; region spanning just that line for the DWIM (it reads only
+  ;; region-beginning/end; the mark is not touched).  Dired, treemacs,
+  ;; the chat buffer and active regions behave as upstream.
+  (defun my/eca-add-filepath-line-anchor (orig &optional arg)
+    "Run ORIG (`eca-chat-add-filepath-to-user-prompt') with ARG.
+
+With no active region in a file-visiting buffer, first fake one
+spanning only the line at point, so the filepath inserted gets
+that line as anchor instead of none."
+    (if (and (buffer-file-name) (not (use-region-p)))
+        (let ((at-point (lambda () (point))))
+          (cl-letf (((symbol-function 'use-region-p) (lambda () t))
+                    ((symbol-function 'region-beginning) at-point)
+                    ((symbol-function 'region-end) at-point))
+            (funcall orig arg)))
+      (funcall orig arg)))
+  (advice-add 'eca-chat-add-filepath-to-user-prompt :around #'my/eca-add-filepath-line-anchor)
+
   (defun my/eca-shift-undo-list (list delta)
     "Shift the buffer positions in undo LIST by DELTA, in place.
 In place, so `pending-undo-list' and `undo-equiv-table', which share
