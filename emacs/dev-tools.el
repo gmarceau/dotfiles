@@ -302,7 +302,7 @@ is the rest of the line (priority and title)."
       (with-temp-buffer
         ;; `call-process' pipes, so like with </dev/null in
         ;; `my/beads-compile', bd skips its terminal query.
-        (call-process "bd" nil '(t nil) nil "list")
+        (call-process "bd" nil '(t nil) nil "list" "--limit" "0")
         (goto-char (point-min))
         (while (< (point) (point-max))
           (let ((end (line-end-position)))
@@ -333,7 +333,7 @@ When candidates can't be built, fall back to plain `read-string'."
 (defun my/beads-show-beads ()
   "Run `bd list' in color, in the *compilation* buffer."
   (interactive)
-  (my/beads-compile "list"))
+  (my/beads-compile "list --limit 0"))
 
 ;; Clickable bead IDs in compilation output (bd list, bd show, ...).
 (define-button-type 'my/bead-id
