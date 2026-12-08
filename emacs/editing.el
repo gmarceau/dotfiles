@@ -362,6 +362,12 @@ proceed."
   "<f3>" #'eca-workspaces)
 (keymap-global-set "C-c" personal-map)
 
+;; After C-c - or C-c =, keep tapping - / = to scale further (repeat-mode).
+(defvar-keymap my/text-scale-repeat-map
+  :repeat t
+  "-" #'text-scale-decrease
+  "=" #'text-scale-increase)
+
                                         ;(define-key ghostel-mode-map "l", 'ghostel-clear)
 
 (defun indent-riffle (arg)
