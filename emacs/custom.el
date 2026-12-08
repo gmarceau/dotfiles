@@ -75,4 +75,15 @@
  ;; If you edit it by hand, you could mess it up, so be careful.
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
- '(default ((t (:inherit nil :extend nil :stipple nil :background "#161819" :foreground "#eeeeec" :inverse-video nil :box nil :strike-through nil :overline nil :underline nil :slant normal :weight regular :height 180 :width normal :foundry "nil" :family "Menlo")))))
+ '(default ((t (:inherit nil :extend nil :stipple nil :background "#161819" :foreground "#eeeeec" :inverse-video nil :box nil :strike-through nil :overline nil :underline nil :slant normal :weight regular :height 180 :width normal :foundry "nil" :family "Menlo"))))
+ ;; Review comment colors (dotfiles-1yu, scheme A): dark navy text on
+ ;; light-blue plates for the essentially dark editor — anchor-line
+ ;; bar in the deeper blue, comment block on the lighter plate, id/marker
+ ;; on a middle blue. Replaces the package yellows (#c0c000 via
+ ;; `highlight', #ffd84d / #fff2a8) and the pale unreadable whites.
+ '(hunk-notes-comment-line-face
+   ((((class color) (min-colors 88)) :background "#a9d1f5" :foreground "#14304f" :extend t)))
+ '(hunk-notes-comment-face
+   ((((class color) (min-colors 88)) :background "#dcecfb" :foreground "#1b2b3d" :extend t)))
+ '(hunk-notes-comment-id-face
+   ((((class color) (min-colors 88)) :background "#bcdcf8" :foreground "#0d2440" :weight bold :extend t))))
