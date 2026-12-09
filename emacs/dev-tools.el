@@ -275,6 +275,16 @@ NAME-FUNCTION names the buffer, as in `compilation-start'."
     (compilation-start (concat "CLICOLOR_FORCE=1 bd " args " </dev/null")
                        nil name-function)))
 
+;; bd prints a paragraph as one long line, which compilation mode would hide
+;; behind a "[…]" button (`compilation-max-output-line-length').  A hook on
+;; the buffer, not a `let' around `compilation-start': output arrives
+;; asynchronously, and `recompile' bypasses `my/beads-compile'.
+(defun my/beads-show-long-lines (_process)
+  "In bd compilation buffers, don't hide long output lines."
+  (when (string-prefix-p "CLICOLOR_FORCE=1 bd " (car compilation-arguments))
+    (setq-local compilation-max-output-line-length nil)))
+(add-hook 'compilation-start-hook #'my/beads-show-long-lines)
+
 (defun my/beads-show-bead-run (id)
   "Run `bd show ID' in color, in a compilation buffer named after ID."
   (my/beads-compile (concat "show " (shell-quote-argument id))
