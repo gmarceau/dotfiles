@@ -52,7 +52,7 @@
      "log.showSignature=false" "-c" "status.showUntrackedFiles=no") nil nil "Faster status in big repos: preload the index, skip signature checks and untracked files.")
  '(magit-section-initial-visibility-alist '((stashes . hide)))
  '(make-backup-files nil)
- '(ns-command-modifier 'meta)
+ '(ns-command-modifier 'super)
  '(package-vc-selected-packages
    '((hunk-notes :url "https://github.com/ArthurHeymans/emacs-hunk-notes")
      (monet :url "https://github.com/stevemolitor/monet")
