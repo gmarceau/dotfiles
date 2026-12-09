@@ -1,0 +1,30 @@
+# notmuch config for the Gmail <-> notmuch stack (lieer / gmi).
+# Linked as ~/.config/notmuch/default/config (see README.md "Mail setup").
+# No secrets here: the OAuth client and tokens live outside the repo.
+
+[database]
+# Ancestor of lieer's repo (~/.mail/gmarceau.gmail); lieer's Maildir is
+# ~/.mail/gmarceau.gmail/mail, so queries use path:gmarceau.gmail/mail/**.
+# Relative paths are taken relative to $HOME.
+path=.mail
+mail_root=.mail
+
+[user]
+name=Guillaume Marceau
+primary_email=gmarceau@gmail.com
+
+[new]
+# "new" is removed at the end of each labeler cycle. lieer is told to
+# ignore it with: gmi set --ignore-tags-local new
+tags=new;
+# Skip lieer's state files (lieer README).
+ignore=/.*[.](json|lock|bak)$/
+
+[search]
+exclude_tags=deleted;spam;trash;
+
+[maildir]
+synchronize_flags=true
+
+[index]
+header.List=List-Id
