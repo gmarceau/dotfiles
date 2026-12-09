@@ -348,10 +348,25 @@ When candidates can't be built, fall back to plain `read-string'."
              (read-string "Bead: ")))))
   (my/beads-show-bead-run id))
 
-(defun my/beads-show-beads ()
-  "Run `bd list' in color, in the *compilation* buffer."
-  (interactive)
-  (my/beads-compile "list --limit 0"))
+(defun my/beads-show-beads (&optional parent)
+  "Run `bd list' in color, in the *compilation* buffer.
+With PARENT (an epic's ID), list only its children, `bd list --parent'.
+Interactively, a prefix argument prompts for PARENT, with completion."
+  (interactive
+   (list (when current-prefix-arg
+           (let ((candidates (my/beads-list-candidates)))
+             (if candidates
+                 (completing-read
+                  "Epic: "
+                  (completion-table-with-metadata
+                   (mapcar #'car candidates)
+                   `((annotation-function
+                      . ,(lambda (candidate)
+                           (cdr (assoc candidate candidates)))))))
+               (read-string "Epic: "))))))
+  (my/beads-compile (concat "list --limit 0"
+                            (when parent
+                              (concat " --parent " (shell-quote-argument parent))))))
 
 ;; Clickable bead IDs in compilation output (bd list, bd show, ...).
 (define-button-type 'my/bead-id
