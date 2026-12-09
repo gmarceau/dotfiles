@@ -310,6 +310,7 @@ proceed."
 
 (keymap-global-set "M-s-<right>" #'next-buffer)
 (keymap-global-set "M-s-<left>" #'previous-buffer)
+(keymap-global-set "C-x <down>" #'bury-buffer)
 
 
 (defvar-keymap fzf-map
