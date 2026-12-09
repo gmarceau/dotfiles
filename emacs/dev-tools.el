@@ -21,6 +21,14 @@
 (require 'ansi-color)
 (add-hook 'compilation-filter-hook #'ansi-color-compilation-filter)
 
+;; Keep the text scale across `recompile': it re-runs `compilation-mode' in
+;; the buffer, and the mode's `kill-all-local-variables' would reset it.
+;; The amount survives as a permanent-local; the hook re-applies it.
+(require 'face-remap)
+(put 'text-scale-mode-amount 'permanent-local t)
+(add-hook 'compilation-mode-hook
+          (lambda () (unless (zerop text-scale-mode-amount) (text-scale-mode 1))))
+
 (defun display-ansi-colors ()
   (interactive)
   (let ((inhibit-read-only t))
