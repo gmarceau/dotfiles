@@ -175,16 +175,18 @@ Also: `ls -a` shows `.gmailieer.json`, `.credentials.gmailieer.json`, `mail/`.
 
 `--ignore-tags-remote ""` empties lieer's default ignore list, which holds
 Gmail's five category labels (`CATEGORY_PERSONAL`, `_SOCIAL`, `_PROMOTIONS`,
-`_UPDATES`, `_FORUMS`). With it, the inbox tabs appear as the tags
-`personal`, `social`, `promotions`, `updates` and `forums`, you can search
-them, and changing one (`notmuch tag -updates +promotions -- ...`, then
-`gmi push`) moves the message to another tab. Left at the default, tabs are
-not pulled, and a pushed tab tag can be added but never removed.
+`_UPDATES`, `_FORUMS`).
 
-If you already pulled with the default, set the option, then run
-`gmi pull -f` once. It re-reads the labels of every message (about 30 to 40
-minutes for 113,000) and downloads only mail you do not have yet. Push
-everything first: a pull overwrites unpushed local tag changes.
+- With it, the inbox tabs appear as the tags `personal`, `social`,
+  `promotions`, `updates` and `forums`. You can search them, and changing one
+  (`notmuch tag -updates +promotions -- ...`, then `gmi push`) moves the
+  message to another tab.
+- Left at the default, tabs are not pulled, and a pushed tab tag can be added
+  but never removed.
+- Already pulled with the default? Push everything first (a pull overwrites
+  unpushed local tag changes), set the option, then run `gmi pull -f` once.
+  It re-reads the labels of every message (about 30 to 40 minutes for a large
+  mailbox) and downloads only mail you do not have yet.
 
 ## 6. Initial pull
 
@@ -229,6 +231,9 @@ notmuch search --output=tags '*'                     # your Gmail labels
 - C is within a few of the Inbox conversation count in Gmail (add up the
   Inbox tabs; Gmail counts conversations, not messages).
 - The tag list contains your Gmail labels.
+- `notmuch count --output=threads tag:inbox and tag:updates` is close to the
+  size of the Updates tab in Gmail. If it prints 0, the category labels were
+  not pulled: see "Already pulled with the default?" in step 5.
 
 Clear the `new` tag once; it is local only:
 
@@ -239,8 +244,8 @@ notmuch tag -new -- tag:new
 **CHECK**: `notmuch count tag:new` prints `0`.
 
 That touched every message, so the next `gmi push` re-checks all of them
-against Gmail ("receiving metadata", about 113,000 messages, 30 to 40
-minutes, nothing is changed in Gmail). Do it now rather than in the middle
+against Gmail ("receiving metadata", 30 to 40 minutes for a large
+mailbox, nothing is changed in Gmail). Do it now rather than in the middle
 of step 8. Pull first, so lieer knows Gmail's latest state, and leave Gmail
 alone while it runs:
 
@@ -310,6 +315,11 @@ gmi push                                 # local -> Gmail
 
 `gmi sync` is pull then push; use it only when nothing is waiting to be
 pushed.
+
+Every message that a pull brings in is tagged `new` (from `new.tags`; it is
+local only and never pushed). Use it as a "not looked at yet" marker, or
+clear it when you are done: `notmuch tag -new -- tag:new`. Clearing it
+touches those messages, so the next push re-checks them (quick for a few).
 
 - Run at least weekly: after the saved history id expires (about a week),
   lieer silently does a full pull.
