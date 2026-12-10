@@ -73,9 +73,13 @@
 (defun markdown-view-toggle ()
   "Toggle between `markdown-mode' and `markdown-view-mode'."
   (interactive)
-  (if (derived-mode-p 'markdown-view-mode)
-      (markdown-mode)
-    (markdown-view-mode)))
+  (let ((scale (if (boundp 'text-scale-mode-amount) text-scale-mode-amount 0)))
+    (if (derived-mode-p 'markdown-view-mode)
+        (markdown-mode)
+      (markdown-view-mode))
+    ;; The mode switch's `kill-all-local-variables' drops the text scale.
+    (unless (zerop scale)
+      (text-scale-set scale))))
 
 (defun gm/markdown-open-externally (url)
   "Hand local non-text Markdown links to macOS `open' (slicer, Preview, …)."
