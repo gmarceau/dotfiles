@@ -27,7 +27,25 @@
   ;; fringe bar" — C-x v * is the keyboard form).
   (global-diff-hl-show-hunk-mouse-mode)
   ;; Redraw them after magit commits or stages something.
-  (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh))
+  (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh)
+  ;; Hunk jumps (C-x v ] / [) that leave the window put the hunk at the top.
+  (setq diff-hl-next-previous-hunk-auto-recenter t)
+  (advice-add 'diff-hl-next-hunk :around #'my/diff-hl-hunk-to-top))
+
+(defvar diff-hl-next-previous-hunk-auto-recenter)
+
+(defun my/diff-hl-hunk-to-top (fn &rest args)
+  "Advice: after a jump off-screen, put point on the window's top line.
+FN is `diff-hl-next-hunk' (which `diff-hl-previous-hunk' also calls).
+With `scroll-conservatively' high, an off-screen jump otherwise leaves
+point on the bottom line.  Replaces diff-hl's own centering, enabled by
+`diff-hl-next-previous-hunk-auto-recenter' (nil when diff-hl itself calls
+this to find the current hunk, so it does not scroll then)."
+  (let ((wanted diff-hl-next-previous-hunk-auto-recenter))
+    (let ((diff-hl-next-previous-hunk-auto-recenter nil))
+      (apply fn args))
+    (when (and wanted (not (pos-visible-in-window-p)))
+      (recenter 0))))
 
 ;; What the diff-hl fringe bars are measured against.  After an agent
 ;; commits, point the bars at the pre-agent revision and they keep
