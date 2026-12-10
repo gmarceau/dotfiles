@@ -63,6 +63,19 @@ function bd-epic() {
     bd list --parent "$epic" --status open,in_progress -n 0 "$@"
 }
 
+# gmi (lieer) works on the current directory; this wrapper points it at the
+# mail directory from anywhere. -C is an option of the subcommand, so it goes
+# after the action: `gmi pull`, `gmi push`, `gmi sync`.
+function gmi() {
+    if [[ $# -eq 0 ]]; then
+        /Users/gmarceau/.local/bin/gmi
+        return
+    fi
+    local action="$1"
+    shift
+    /Users/gmarceau/.local/bin/gmi "$action" -C /opt/mail/gmarceau.gmail "$@"
+}
+
 function cpu_temp {
     sudo powermetrics --samplers smc |grep -i "CPU die temperature"
 }

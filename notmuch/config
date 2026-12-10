@@ -3,11 +3,12 @@
 # No secrets here: the OAuth client and tokens live outside the repo.
 
 [database]
-# Ancestor of lieer's repo (~/.mail/gmarceau.gmail); lieer's Maildir is
-# ~/.mail/gmarceau.gmail/mail, so queries use path:gmarceau.gmail/mail/**.
-# Relative paths are taken relative to $HOME.
-path=.mail
-mail_root=.mail
+# Ancestor of lieer's repo (/opt/mail/gmarceau.gmail); lieer's Maildir is
+# /opt/mail/gmarceau.gmail/mail, so queries use path:gmarceau.gmail/mail/**.
+# Outside $HOME on purpose: ~110k files in one flat directory, and tools that
+# walk ~ (find, rsync, rg) should never enter it.
+path=/opt/mail
+mail_root=/opt/mail
 
 [user]
 name=Guillaume Marceau

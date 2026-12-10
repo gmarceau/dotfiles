@@ -34,7 +34,8 @@ ln -s ~/dotfiles/eca/config.json ~/.config/eca/config.json
 ## Mail setup (notmuch + lieer)
 
 Gmail stays the source of truth; lieer (`gmi`) syncs it two ways with a
-local Maildir indexed by notmuch.
+local Maildir indexed by notmuch. The full runbook, with the reasons and the
+pitfalls, is in `notmuch/SETUP.md`.
 
 ```sh
 brew install notmuch
@@ -45,7 +46,8 @@ uv pip install --python ~/.local/share/lieer-venv/bin/python --no-deps lieer
 uv pip install --python ~/.local/share/lieer-venv/bin/python google_auth_oauthlib google-api-python-client tqdm
 ln -s ~/.local/share/lieer-venv/bin/gmi ~/.local/bin/gmi
 
-mkdir -p ~/.config/notmuch/default ~/.mail
+sudo mkdir -p /opt/mail && sudo chown $USER /opt/mail && chmod 700 /opt/mail
+mkdir -p ~/.config/notmuch/default
 ln -s ~/dotfiles/notmuch/config ~/.config/notmuch/default/config
 notmuch new
 notmuch config set --database new.tags new
@@ -56,17 +58,24 @@ GCP project, kept outside any repo at `~/.config/lieer/client_secret.json`
 (mode 600). lieer keeps its own token in the repo's
 `.credentials.gmailieer.json`. Never commit either file.
 
-The lieer repo is `~/.mail/gmarceau.gmail` (Maildir in `mail/`, so notmuch
+The mail lives in `/opt/mail`, outside `$HOME`: lieer keeps every message in
+one flat `mail/cur/` (about 110k files), which is slow for tools that walk
+`~`. Spotlight does not index `/opt` (`mdfind -onlyin /opt -count
+'kMDItemFSName == "*"'` prints 0), and Time Machine would need
+`tmutil addexclusion /opt/mail`. Keep the daily `notmuch dump` outside it.
+
+The lieer repo is `/opt/mail/gmarceau.gmail` (Maildir in `mail/`, so notmuch
 queries use `path:gmarceau.gmail/mail/**`):
 
 ```sh
-mkdir -p ~/.mail/gmarceau.gmail && cd ~/.mail/gmarceau.gmail
+mkdir -p /opt/mail/gmarceau.gmail && cd /opt/mail/gmarceau.gmail
 gmi init --no-auth gmarceau@gmail.com
 gmi set --ignore-tags-local new      # before the first push
+gmi set --ignore-tags-remote ""      # before the first pull: tabs become tags
 gmi auth -c ~/.config/lieer/client_secret.json
 gmi pull                             # the initial pull is long
 ```
 
-lieer's default ignore lists are kept: a local `updates` / `social` / ...
-tag is pushed as the Gmail category, but categories are not pulled back as
-tags.
+With `--ignore-tags-remote ""` Gmail's inbox tabs are pulled as the tags
+`personal` / `social` / `promotions` / `updates` / `forums`, and changing one
+and pushing moves the message to another tab.
