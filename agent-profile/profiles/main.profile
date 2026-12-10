@@ -9,3 +9,4 @@ gmarceau/skills@emacs-conventions # his emacs config conventions (elisp edits)
 gmarceau/skills@slicer-3mf # Creality/Orca/Bambu 3MF editing pipeline
 gmarceau/skills@inco-sync-ops # inco provider model sync runbook
 gmarceau/agent-profile@agent-profile # what agent-profile is for; points to -h
+conorbronsdon/avoid-ai-writing@avoid-ai-writing # AI-tells audit (detect mode) and rewrite; prose review
