@@ -39,7 +39,12 @@ the buffers BODY creates and delete the repository afterwards."
      (skip-unless (locate-library "magit"))
      (skip-unless (locate-library "hunk-notes"))
      (let ((review-test-root (file-name-as-directory
-                              (make-temp-file "review-test-repo-" t))))
+                              (make-temp-file "review-test-repo-" t)))
+           ;; Comments are saved as they are added: keep them out of
+           ;; the real ~/.emacs.d/hunk-notes/reviews/.
+           (hunk-notes-storage-directory
+            (file-name-as-directory
+             (make-temp-file "review-test-store-" t))))
        (let ((previous-buffers (buffer-list)))
          (unwind-protect
              (let ((default-directory review-test-root))
@@ -55,7 +60,8 @@ the buffers BODY creates and delete the repository afterwards."
              (unless (memq buffer previous-buffers)
                (with-current-buffer buffer (set-buffer-modified-p nil))
                (ignore-errors (kill-buffer buffer))))
-           (delete-directory review-test-root t))))))
+           (delete-directory review-test-root t)
+           (delete-directory hunk-notes-storage-directory t))))))
 
 (defun review-test-write (name content)
   "Write CONTENT to NAME in the test repository."
@@ -470,6 +476,183 @@ session with ID owning FOLDERs.  Nothing talks to an ECA server."
     (with-temp-buffer
       (should-not (my/hunk-notes-ensure-eca-chat 'copy "p"))
       (should-not eca--session-id-cache))))
+
+;;;; Sending with options, and clearing a review
+
+(defun review-test-comment-first-addition ()
+  "In the current review buffer, comment on its first added line."
+  (goto-char (point-min))
+  (re-search-forward "^\\+[^+]")
+  (beginning-of-line)
+  (hunk-notes-comment-dwim "fix it"))
+
+(defun review-test-commented-working-copy ()
+  "Return a working-copy review of a changed d.txt, with one comment."
+  (review-test-write "d.txt" "d 1\nd 2 changed\nd 3\nd 4\nd 5\nd 6\nd 7\nd 8\n")
+  (let ((review (my/hunk-notes-review-working-copy)))
+    (with-current-buffer review
+      (review-test-comment-first-addition))
+    review))
+
+(defun review-test-send (agent with-diff clear)
+  "Send the current review to AGENT as `C-c , s' does.
+Answer the \"include the diff\" question WITH-DIFF and the \"clear\"
+question CLEAR; return what the `copy' agent put on the kill ring."
+  (let ((answers (list with-diff clear))
+        (kill-ring nil))
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (&rest _) (symbol-name agent)))
+              ((symbol-function 'y-or-n-p)
+               (lambda (&rest _) (pop answers))))
+      (call-interactively #'hunk-notes-send-prompt-to-agent))
+    (car kill-ring)))
+
+(ert-deftest review-send/without-diff-explains-the-lines-and-clears ()
+  (review-test-with-repo review-test-status-files
+    (with-current-buffer (review-test-commented-working-copy)
+      (let* ((file (hunk-notes-storage-file))
+             (prompt (progn (should (file-exists-p file))
+                            (review-test-send 'copy nil t))))
+        (should-not (string-match-p "```diff" prompt))
+        (should (string-search my/hunk-notes--no-diff-note prompt))
+        (should (string-match-p "new line 2:\nfix it" prompt))
+        (should-not hunk-notes-comments)
+        (should-not (file-exists-p file))))))
+
+(ert-deftest review-send/with-diff-and-no-clear-keeps-everything ()
+  (review-test-with-repo review-test-status-files
+    (with-current-buffer (review-test-commented-working-copy)
+      (let ((prompt (review-test-send 'copy t nil)))
+        (should (string-match-p "```diff" prompt))
+        (should (string-match-p "^\\+d 2 changed" prompt))
+        (should-not (string-search my/hunk-notes--no-diff-note prompt))
+        (should (= 1 (length hunk-notes-comments)))
+        (should (file-exists-p (hunk-notes-storage-file)))))))
+
+(ert-deftest review-send/non-interactive-asks-nothing-and-keeps-comments ()
+  "The batch send calls it this way."
+  (review-test-with-repo review-test-status-files
+    (with-current-buffer (review-test-commented-working-copy)
+      (let ((kill-ring nil))
+        (cl-letf (((symbol-function 'y-or-n-p)
+                   (lambda (&rest _) (error "Asked a question"))))
+          (hunk-notes-send-prompt-to-agent 'copy))
+        (should (string-match-p "```diff" (car kill-ring)))
+        (should (= 1 (length hunk-notes-comments)))))))
+
+(ert-deftest review-send/failed-send-keeps-the-comments ()
+  "The shell agent with no command configured signals before sending."
+  (review-test-with-repo review-test-status-files
+    (with-current-buffer (review-test-commented-working-copy)
+      (let ((hunk-notes-agent-shell-command nil))
+        (should-error (review-test-send 'shell t t) :type 'user-error)
+        (should (= 1 (length hunk-notes-comments)))
+        (should (file-exists-p (hunk-notes-storage-file)))))))
+
+(ert-deftest review-send/agent-that-switches-buffers-still-clears-the-review ()
+  "The buffer agent leaves another buffer current; clear the review anyway."
+  (review-test-with-repo review-test-status-files
+    (let ((review (review-test-commented-working-copy)))
+      (with-current-buffer review
+        (review-test-send 'buffer t t)
+        (should-not (eq (current-buffer) review)))
+      (should-not (buffer-local-value 'hunk-notes-comments review)))))
+
+(ert-deftest review-clear-key/empties-the-buffer-and-leaves-other-reviews ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let ((unstaged (my/hunk-notes-review-unstaged))
+          (staged (my/hunk-notes-review-staged)))
+      (dolist (review (list unstaged staged))
+        (with-current-buffer review (review-test-comment-first-addition)))
+      (let ((file (with-current-buffer unstaged (hunk-notes-storage-file))))
+        (my/hunk-notes--clear-key file)
+        (should-not (file-exists-p file)))
+      (with-current-buffer unstaged
+        (should-not hunk-notes-comments)
+        ;; Numbering starts over, not from the cleared comments' ids.
+        (review-test-comment-first-addition)
+        (should (equal "R1" (hunk-notes-comment-id
+                             (car hunk-notes-comments)))))
+      (with-current-buffer staged
+        (should (= 1 (length hunk-notes-comments)))
+        (should (file-exists-p (hunk-notes-storage-file)))))))
+
+(defun review-test-write-saved-review (name text)
+  "Write TEXT as saved review NAME in `hunk-notes-storage-directory'."
+  (write-region text nil (expand-file-name name hunk-notes-storage-directory)
+                nil 'silent))
+
+(ert-deftest review-saved-reviews/lists-only-readable-reviews-with-comments ()
+  (let ((hunk-notes-storage-directory
+         (file-name-as-directory (make-temp-file "review-test-store-" t)))
+        (review "((metadata (repo-root . \"/r/\") (diff-id . \"d\")) (comments (:id \"R1\") (:id \"R2\")))"))
+    (unwind-protect
+        (progn
+          (review-test-write-saved-review "aaaaaaaaa.el" review)
+          ;; Same repo, diff and count: the labels must still differ.
+          (review-test-write-saved-review "bbbbbbbbb.el" review)
+          (review-test-write-saved-review
+           "empty.el" "((metadata (diff-id . \"e\")) (comments))")
+          (review-test-write-saved-review "number.el" "42")
+          (review-test-write-saved-review "garbage.el" "(((")
+          (let ((reviews (my/hunk-notes--saved-reviews)))
+            (should (equal (mapcar (lambda (r) (file-name-nondirectory (cdr r)))
+                                   reviews)
+                           '("aaaaaaaaa.el" "bbbbbbbbb.el")))
+            (should (string-suffix-p "/r/  d  (2 comments)" (car (car reviews))))
+            (should (string-suffix-p "[bbbbbbb]" (car (cadr reviews))))))
+      (delete-directory hunk-notes-storage-directory t))))
+
+(ert-deftest review-clear-review/defaults-to-the-current-buffers-review ()
+  (review-test-with-repo review-test-status-files
+    (review-test-status-fixture)
+    (let ((unstaged (my/hunk-notes-review-unstaged))
+          (staged (my/hunk-notes-review-staged))
+          offered-default)
+      (dolist (review (list unstaged staged))
+        (with-current-buffer review (review-test-comment-first-addition)))
+      (with-current-buffer unstaged
+        (cl-letf (((symbol-function 'completing-read)
+                   (lambda (_prompt _collection _pred _require _initial _hist
+                            default)
+                     (setq offered-default default)))
+                  ((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
+          (my/hunk-notes-clear-review))
+        (should (string-match-p "git-unstaged" offered-default))
+        (should-not hunk-notes-comments))
+      (with-current-buffer staged
+        (should (= 1 (length hunk-notes-comments)))))))
+
+(ert-deftest review-send-all/no-review-with-comments-is-a-user-error ()
+  (cl-letf (((symbol-function 'my/hunk-notes-review-buffers) (lambda () nil))
+            ((symbol-function 'hunk-notes-send-prompt-to-agent)
+             (lambda (&rest _) (error "Sent something"))))
+    (should (equal "No open review buffer has comments"
+                   (review-test-error-message #'my/hunk-notes-send-all-to-eca)))))
+
+(ert-deftest review-send-all/sends-each-review-and-reports-failures ()
+  (let (sent)
+    (cl-letf (((symbol-function 'my/hunk-notes-review-buffers)
+               (lambda () (list (current-buffer) (current-buffer))))
+              ((symbol-function 'hunk-notes-send-prompt-to-agent)
+               (lambda (agent)
+                 (push agent sent)
+                 (when (= 2 (length sent)) (user-error "No session")))))
+      (my/hunk-notes-send-all-to-eca)
+      (should (equal sent '(eca eca))))))
+
+(ert-deftest review-clear-review/nothing-chosen-or-saved-is-a-user-error ()
+  (review-test-with-repo review-test-status-files
+    (should (equal "No saved review has comments"
+                   (review-test-error-message #'my/hunk-notes-clear-review)))
+    (let ((review (review-test-commented-working-copy)))
+      (with-current-buffer review
+        (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "")))
+          (should (equal "No review chosen"
+                         (review-test-error-message
+                          #'my/hunk-notes-clear-review))))
+        (should (= 1 (length hunk-notes-comments)))))))
 
 ;;;; my/hunk-notes--maybe-auto-enable--skip-flydiff-scratch
 

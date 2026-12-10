@@ -350,7 +350,7 @@ failures are reported at the end instead of aborting the batch."
          (push (format "%s: %s" (buffer-name buf)
                        (error-message-string err))
                problems))))
-    (unless (or sent problems)
+    (unless buffers
       (user-error "No open review buffer has comments"))
     (message "Sent %d review prompt%s%s"
              sent (if (= sent 1) "" "s")
@@ -358,6 +358,122 @@ failures are reported at the end instead of aborting the batch."
                  (format "; failed %s"
                          (mapconcat #'identity (nreverse problems) "; "))
                ""))))
+
+;; Sending is one round of a loop: comment, send, the agent fixes,
+;; review the next diff.  hunk-notes keeps comments after a send, and
+;; its key for the staged/unstaged/working-copy diffs never changes, so
+;; earlier rounds pile up under it.  Typing `s' (any interactive send,
+;; after the agent is chosen) therefore also asks whether to include
+;; the literal diff and whether to clear the comments once sent.  The
+;; batch send above calls non-interactively and is left as it was.
+(defvar hunk-notes-prompt-diff-scope)    ; let-bound below; keep it dynamic
+(defvar hunk-notes-prompt-response-format)
+(defvar hunk-notes-storage-directory)
+(defvar hunk-notes-comments)
+
+(defconst my/hunk-notes--no-diff-note
+  "The diff itself is not included.  In the comments below, \"old line N\" is line N of the file before the change and \"new line N\" is line N after it.  The base and target revisions above name the two sides when given (\"index\" is the staged version, \"working-copy\" the file on disk); with no base, \"before\" is the parent of the target."
+  "Appended to the prompt's instructions when the literal diff is left out.
+Worded for every kind of review: staged, unstaged, working copy, one
+commit (no base revision) and magit's own buffers (neither revision).")
+
+(defun my/hunk-notes--read-saved-review (file)
+  "Return (METADATA . COMMENT-COUNT) read from review FILE, or nil.
+Nil when FILE is unreadable or not shaped like a saved review."
+  (ignore-errors
+    (let ((data (with-temp-buffer
+                  (insert-file-contents file)
+                  (goto-char (point-min))
+                  (read (current-buffer)))))
+      (cons (cdr (assq 'metadata data))
+            (length (cdr (assq 'comments data)))))))
+
+(defun my/hunk-notes--saved-reviews ()
+  "Return an alist (LABEL . FILE) of saved reviews that have comments.
+LABEL names the repository, the diff and the comment count, plus the
+start of the file name when another review would read the same."
+  (let (alist)
+    (dolist (file (and (file-directory-p hunk-notes-storage-directory)
+                       (directory-files hunk-notes-storage-directory t
+                                        "\\.el\\'")))
+      (pcase (my/hunk-notes--read-saved-review file)
+        (`(,meta . ,(and count (pred (< 0))))
+         (let ((label (format "%s  %s  (%d comment%s)"
+                              (abbreviate-file-name
+                               (or (cdr (assq 'repo-root meta)) "?"))
+                              (or (cdr (assq 'diff-id meta)) "?")
+                              count (if (= count 1) "" "s"))))
+           (when (assoc label alist)
+             (setq label (format "%s [%s]" label
+                                 (string-limit (file-name-base file) 7))))
+           (push (cons label file) alist)))))
+    (nreverse alist)))
+
+(defun my/hunk-notes--clear-key (file)
+  "Drop every comment saved under review FILE, and in any live buffer on it.
+Live review buffers keyed to FILE are emptied and re-rendered; FILE
+itself is deleted, so the next review under that key starts clean."
+  (dolist (buf (buffer-list))
+    (with-current-buffer buf
+      (when (and (bound-and-true-p hunk-notes-mode)
+                 (equal (expand-file-name (hunk-notes-storage-file))
+                        (expand-file-name file)))
+        (setq hunk-notes-comments nil)
+        (hunk-notes--sync-id-counter nil)
+        (hunk-notes--maybe-refresh))))
+  (when (file-exists-p file)
+    (delete-file file)))
+
+(defun my/hunk-notes-clear-review ()
+  "Clear every comment saved under one review key, after confirming.
+Choose among the saved reviews that have comments, defaulting to the
+current buffer's review.  For when you sent without clearing and the
+agent's fixes are now in."
+  (interactive)
+  (let* ((reviews (or (my/hunk-notes--saved-reviews)
+                      (user-error "No saved review has comments")))
+         (current (and (bound-and-true-p hunk-notes-mode)
+                       (expand-file-name (hunk-notes-storage-file))))
+         (default (car (rassoc current reviews)))
+         (label (completing-read
+                 (format-prompt "Clear the comments of review" default)
+                 reviews nil t nil nil default))
+         (file (or (cdr (assoc label reviews))
+                   (user-error "No review chosen"))))
+    (when (y-or-n-p (format "Clear %s? " label))
+      (my/hunk-notes--clear-key file)
+      (message "Cleared %s" label))))
+
+(defun my/hunk-notes--send-with-options (fn agent)
+  "Around advice: ask about the diff and about clearing, then send.
+FN is `hunk-notes-send-prompt-to-agent' and AGENT its argument.
+Only interactive sends ask; the answers are not remembered.  The
+comments are cleared only after FN returns, so a failed send keeps
+them.  That is when FN returns, not when the agent has the prompt:
+ECA delivers asynchronously, and `copy' and `buffer' submit nothing."
+  (if (not (called-interactively-p 'any))
+      (funcall fn agent)
+    (let* ((with-diff (y-or-n-p "Include the literal diff in the prompt? "))
+           (clear (y-or-n-p "Clear the comments after sending? "))
+           (review (current-buffer))
+           (file (hunk-notes-storage-file))
+           (hunk-notes-prompt-diff-scope
+            (cond ((not with-diff) 'none)
+                  ((eq hunk-notes-prompt-diff-scope 'none) 'commented-hunks)
+                  (t hunk-notes-prompt-diff-scope)))
+           (hunk-notes-prompt-response-format
+            (if with-diff
+                hunk-notes-prompt-response-format
+              (concat hunk-notes-prompt-response-format
+                      "\n\n" my/hunk-notes--no-diff-note))))
+      (funcall fn agent)
+      (when clear
+        (with-current-buffer review
+          (my/hunk-notes--clear-key file))))))
+
+(with-eval-after-load 'hunk-notes
+  (advice-add 'hunk-notes-send-prompt-to-agent :around
+              #'my/hunk-notes--send-with-options))
 
 (defun my/hunk-notes--git-output (&rest args)
   "Return the output of `git ARGS' run in `default-directory'."
