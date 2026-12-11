@@ -349,6 +349,13 @@ them by how much the redraw moved the prompt."
     (setq-local make-cursor-line-fully-visible
                 #'my-eca-chat-cursor-line-fully-visible-p))
   (add-hook 'eca-chat-mode-hook #'my-eca-chat-fully-visible-prompt)
+
+  ;; Unclosed "(" in truncated tool-call lines of the history make
+  ;; `electric-pair-skip-if-helps-balance' refuse to skip over a typed
+  ;; ")", yielding "())".
+  (defun my-eca-chat-electric-pair-no-balance ()
+    (setq-local electric-pair-preserve-balance nil))
+  (add-hook 'eca-chat-mode-hook #'my-eca-chat-electric-pair-no-balance)
   )
 
 (use-package agent-shell :commands agent-shell-send-dwim)
