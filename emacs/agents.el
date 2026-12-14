@@ -1,4 +1,4 @@
-;;; agents.el --- AI coding agents: Claude Code, ECA, agent-shell  -*- lexical-binding: t -*-
+;;; agents.el --- AI coding agents: Claude Code, ECA  -*- lexical-binding: t -*-
 
 (use-package monet
   :vc (:url "https://github.com/stevemolitor/monet" :rev :newest))
@@ -360,8 +360,5 @@ them by how much the redraw moved the prompt."
 
   (add-hook 'eca-chat-mode-hook #'olivetti-mode)
   )
-
-(use-package agent-shell :commands agent-shell-send-dwim)
-(setq agent-shell-elicitation--experimental-feature-enabled t)
 
 (require 'agent-tools)

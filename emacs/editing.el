@@ -320,7 +320,6 @@ proceed."
   "b" #'fzf-switch-buffer)
 
 (defvar-keymap personal-map
-  "w" #'agent-shell-send-dwim
   "d" #'duplicate-current-line-or-region
   "C-p" #'compile
   "a" #'magit-status

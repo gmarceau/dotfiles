@@ -12,7 +12,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
-| `agents.el` | Claude Code, ECA, agent-shell |
+| `agents.el` | Claude Code, ECA |
 | `mail.el` | Reading mail with notmuch (see [Mail](#mail)) |
 | `custom.el` | Owned by Customize (`custom-file`, loaded first): every user option, theme, default face and safe local variable. Edit with `M-x customize-variable`. Do not use `setopt` or `use-package :custom` in the other files, because Customize would write them back as duplicates |
 
@@ -94,7 +94,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `M-x swiper` | Removed. Use `C-s` or `M-'` |
 | `M-x multi-term` | Removed. Use ghostel |
 | `M-x nodejs-repl`, `M-x pylint`, elpy, aider, paredit, smartparens, origami | Removed |
-| `C-c w`, `C-c n`, `<f8>`, `S-<f8>` | Now work right after startup (they did nothing until agent-shell, flycheck or ECA had loaded) |
+| `C-c n`, `<f8>`, `S-<f8>` | Now work right after startup (they did nothing until flycheck or ECA had loaded) |
 | Other removed packages | groovy-mode, bazel, typescript-mode (typescript-ts-mode replaces it), tree-sitter + tree-sitter-langs (the built-in treesit replaces them), flymake-shellcheck (flycheck has shellcheck), flx-ido, corfu, prettier.el (apheleia runs Prettier), elmacro, xterm-color, smartrep, fill-column-indicator, smooth-scrolling, the ELPA which-key (built in, still off), monokai and solarized themes |
 | pycoverage | Removed. Run `coverage lcov`, then `M-x coverlay-watch-file` on the `.lcov` file. It highlights uncovered lines and refreshes when the file changes. It works for JS/TS too |
 
@@ -232,7 +232,7 @@ To test a real startup in batch mode, run `emacs --batch -u $USER --eval '…'`
 | `C-c n` | flycheck-next-error | `C-c o` | occur |
 | `C-c q` / `C-c C-q` | unfill / fill-region | | |
 | `C-c r` | revert buffer, no questions | `C-c t` | auto-revert-tail-mode |
-| `C-c v` | view-mode | `C-c w` | agent-shell-send-dwim |
+| `C-c v` | view-mode | | |
 | `C-c y` | flyspell buffer | `C-c 0` | insert console log line |
 | `C-c h` / `C-c C-h` | highlight phrase / regexp | `C-c k` | Claude Code prefix |
 | `C-c ,` | hunk-notes review entry points (`w`/`u`/`i`/`h`/`r`/`m`; more on `o`) | `C-c C-p` | compile |
