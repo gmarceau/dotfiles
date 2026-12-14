@@ -304,6 +304,7 @@ proceed."
 (keymap-global-set "C-o" #'open-line-better)
 (keymap-global-set "M-z" #'zap-up-to-char)
 (keymap-global-set "M-<delete>" #'kill-word)
+(keymap-global-set "C-S-k" #'kill-whole-line)
 (keymap-global-set "C-x n i" #'narrow-to-region-indirect)
 (keymap-global-unset "C-<wheel-up>")
 (keymap-global-unset "C-<wheel-down>")

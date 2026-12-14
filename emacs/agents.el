@@ -319,6 +319,7 @@ them by how much the redraw moved the prompt."
   (keymap-set eca-chat-mode-map "C-c C-l" #'eca-chat-clear-with-confirm)
   (keymap-set eca-chat-mode-map "C-c M-!" #'eca-chat-run-shell-command)
   (keymap-set eca-chat-mode-map "C-c C-e" #'eca-chat-edit-steer)
+  (keymap-set eca-chat-mode-map "C-c C-g" #'eca-chat-stop-prompt)
   ;; C-c C-p runs compile like everywhere else; eca-chat-repeat-prompt
   ;; is redundant with M-p history.
   (keymap-set eca-chat-mode-map "C-c C-p" #'compile)
