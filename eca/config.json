@@ -110,6 +110,11 @@
     "kagi": {
       "url": "https://mcp.kagi.com/mcp",
       "clientId": "393794653092071821"
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--browser", "firefox"]
     }
-  }
+  },
+  "$schema": "https://eca.dev/config.json"
 }
