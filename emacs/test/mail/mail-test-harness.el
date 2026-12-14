@@ -47,6 +47,14 @@ emacs -Q doesn't.  Signal an error if it isn't installed."
             (error "markdown-mode is not installed in ~/.emacs.d/elpa"))
         load-path))
 
+;; The show and compose hooks of mail.el turn on `olivetti-mode'.
+;; emacs -Q has no package autoloads, so load olivetti from the user's ELPA.
+(push (or (car (file-expand-wildcards
+                (expand-file-name "~/.emacs.d/elpa/olivetti-*")))
+          (error "olivetti is not installed in ~/.emacs.d/elpa"))
+      load-path)
+(require 'olivetti)
+
 ;;;; No network
 
 (defmacro my/mail-test-no-network (&rest body)
@@ -163,7 +171,7 @@ Each message is either a string (the message text, written as UTF-8) or
             "tags=unread;inbox;\n"
             "ignore=\n"
             "[search]\n"
-            "exclude_tags=deleted;spam;\n"
+            "exclude_tags=deleted;spam;trash;\n"
             "[maildir]\n"
             "synchronize_flags=false\n")))
 

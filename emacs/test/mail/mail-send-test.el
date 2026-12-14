@@ -15,13 +15,7 @@
                                                    byte-compile-current-file
                                                    buffer-file-name))))
   (load (expand-file-name "mail" my/mail-test-emacs-directory) nil t)
-  (my/mail-test-use-markdown-mode)
-  ;; emacs -Q has no package autoloads; the compose hook needs olivetti.
-  (push (or (car (file-expand-wildcards
-                  (expand-file-name "~/.emacs.d/elpa/olivetti-*")))
-            (error "olivetti is not installed in ~/.emacs.d/elpa"))
-        load-path)
-  (require 'olivetti))
+  (my/mail-test-use-markdown-mode))
 
 (declare-function notmuch-mua-mail "notmuch-mua")
 (declare-function notmuch-mua-new-reply "notmuch-mua")

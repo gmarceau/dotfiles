@@ -307,13 +307,17 @@ buffers.  The second argument is not used."
         (not (or (notmuch-match-content-type type "text/*")
                  (notmuch-match-content-type type "multipart/*"))))))
 
+(declare-function olivetti-mode "olivetti")
+
 (defun my/mail-show-setup ()
   "Show the HTML parts in this notmuch-show buffer as Markdown.
 The Markdown markup is hidden, as in markdown-view-mode.  Only
-attachments get part buttons (see `my/mail-part-button-p')."
+attachments get part buttons (see `my/mail-part-button-p').
+Also center the text in a narrow column with `olivetti-mode'."
   (setq-local mm-text-html-renderer #'my/mail-render-html-part)
   (add-to-invisibility-spec 'markdown-markup)
-  (setq-local notmuch-show-insert-header-p-function #'my/mail-part-button-p))
+  (setq-local notmuch-show-insert-header-p-function #'my/mail-part-button-p)
+  (olivetti-mode 1))
 
 (add-hook 'notmuch-show-mode-hook #'my/mail-show-setup)
 

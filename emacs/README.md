@@ -458,7 +458,9 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 - **HTML mail looks as it does in `markdown-view-mode`.** Headings,
   bold, italics, code, lists (bullets) and quotes are styled, and the
   markup (`**`, `[`, `](URL)`, `# `) is hidden. The thread buffer is not
-  put in a Markdown mode. `my/mail-fontify-markdown` fontifies each part in
+  put in a Markdown mode. It does turn on `olivetti-mode`, which centers
+  the text in a narrow column, as in a composer. `my/mail-fontify-markdown`
+  fontifies each part in
   a temporary `markdown-view-mode` buffer and copies it back with the text
   properties of markdown-mode (faces, hidden markup, link keymap,
   help-echo). The thread hides the `markdown-markup` invisibility spec, as

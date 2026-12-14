@@ -110,6 +110,13 @@ If this fails, notmuch.el changed how it shows HTML: mail.el's
       (should (eq (default-value 'mm-text-html-renderer) global))
       (should-not (eq global #'my/mail-render-html-part)))))
 
+(ert-deftest my/mail-show-buffer-centers-text-with-olivetti ()
+  "A notmuch-show buffer has `olivetti-mode' on."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-test-with-notmuch (my/mail-test-fixture-thread)
+    (my/mail-test-show-text "a@example.com")
+    (should olivetti-mode)))
+
 (ert-deftest my/mail-html-only-message-shows-markdown ()
   "An HTML-only message shows as Markdown: flat tables, inline links."
   (skip-unless (executable-find "pandoc"))
