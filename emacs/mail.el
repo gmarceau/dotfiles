@@ -339,6 +339,52 @@ Also center the text in a narrow column with `olivetti-mode'."
 
 (add-hook 'message-mode-hook #'my/mail-compose-setup)
 
+;; Two send keys, as Gmail has two send buttons.  C-c C-c sends and
+;; archives the thread you reply to (the whole thread leaves the inbox);
+;; C-c C-S-c only sends.  Both close the buffer.
+
+(defvar my/mail-archive-on-send nil
+  "Non-nil while `my/mail-send-and-archive' sends a message.")
+
+(declare-function notmuch-mua-send-and-exit "notmuch-mua")
+(declare-function notmuch-tag "notmuch-tag")
+(declare-function notmuch-id-to-query "notmuch-lib")
+(declare-function message-narrow-to-headers-or-head "message")
+(declare-function message-fetch-field "message")
+
+(defun my/mail-send-and-archive (&optional arg)
+  "Send this message, close it, and archive the thread it replies to.
+Archive means remove the inbox tag from every message of that thread,
+as Gmail's \"Send & archive\" does.  It happens only if the send
+worked.  A new message (no In-Reply-To) is only sent.  ARG goes to
+`notmuch-mua-send-and-exit'."
+  (interactive "P")
+  (let ((my/mail-archive-on-send t))
+    (notmuch-mua-send-and-exit arg)))
+
+(defun my/mail-archive-replied-thread ()
+  "Remove inbox from the thread this message replies to.
+Do nothing unless `my/mail-send-and-archive' is sending.  This is on
+`message-sent-hook', which runs only after a successful send."
+  (when my/mail-archive-on-send
+    (let ((id (save-restriction
+                (message-narrow-to-headers-or-head)
+                (message-fetch-field "In-Reply-To"))))
+      (when (and id (string-match "<\\([^>]+\\)>" id))
+        (notmuch-tag (concat "thread:{" (notmuch-id-to-query
+                                         (match-string 1 id))
+                             "}")
+                     '("-inbox"))))))
+
+(add-hook 'message-sent-hook #'my/mail-archive-replied-thread)
+
+(defvar notmuch-message-mode-map)
+(with-eval-after-load 'notmuch-mua
+  (keymap-set notmuch-message-mode-map "<remap> <message-send-and-exit>"
+              #'my/mail-send-and-archive)
+  (keymap-set notmuch-message-mode-map "C-c C-S-c"
+              #'notmuch-mua-send-and-exit))
+
 ;; The fixture extractor (mail-scrub.el) loads the first time you run one
 ;; of its commands.
 (let ((scrub (expand-file-name "mail-scrub"

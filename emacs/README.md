@@ -498,13 +498,55 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 - **`C-c m m`** opens the notmuch hello screen (`notmuch`). The own keys
   of notmuch stay stock, except `SPC` in a thread (below). `C-x m` composes
   with notmuch (see "Sending mail").
-- The hello screen lists six saved searches with their message counts:
-  inbox and the five Gmail tabs, each limited to the inbox. A search with no
-  messages is hidden (the notmuch default,
-  `notmuch-show-empty-saved-searches` nil). In notmuch, `j` then the key of
-  the search jumps straight to it (`j i` for the inbox; the key alone does
-  nothing). The searches are in `custom.el` (see "Settings in custom.el"
-  below).
+- The hello screen mirrors the Gmail sidebar. Saved searches, in Gmail's
+  order:
+
+  | Entry | Query | `j` key |
+  |---|---|---|
+  | Inbox | Gmail's Primary tab: `tag:inbox` without `social`, `updates`, `forums`, `promotions` | `i` |
+  | Inbox (all tabs) | `tag:inbox` | |
+  | Starred | `tag:flagged` | `s` |
+  | Important | `tag:important` | |
+  | Sent | `tag:sent` | |
+  | Drafts | `tag:draft` | |
+  | All Mail | `*` (spam and trash left out, as in Gmail) | `a` |
+  | Social / Updates / Forums / Promotions | `tag:inbox and tag:<tab>` | `c` / `u` / – / – |
+  | Spam | `tag:spam` | |
+  | Trash | `tag:trash` (lieer's `local_trash_tag`) | |
+
+  Then a **Labels** section: CHAOC, cold-outreach, main, marketing,
+  newsletter, paton-family, transaction (`tag:<label>`). Then the stock
+  sections: Search, recent searches, and All tags, which lists every tag.
+- **Counts are unread messages**, as Gmail's bold numbers are. Drafts is the
+  exception and counts all its messages. Every entry stays on the screen,
+  even at 0 (`notmuch-show-empty-saved-searches` t). notmuch lays the
+  buttons out in columns, read top to bottom, then left to right.
+- **Order**: newest first in every list (`notmuch-search-oldest-first`
+  nil), as in Gmail. Inside a thread, messages stay oldest first.
+- **Keys**: from any notmuch screen, `j` then the key opens the entry
+  (`j i` for the Inbox). The key alone does nothing. `t` searches by tag,
+  with completion over all tags (stock notmuch). Use it for labels.
+- **Not in notmuch**: Gmail's Purchases and Snoozed are not labels in the
+  Gmail API, so lieer has no tag for them. gmi-test is left out because it
+  has no messages. The Gmail label **new** is left out too: notmuch uses
+  `new` for mail that just arrived (`notmuch/config`), and lieer is told to
+  ignore that tag. **Drafts** shows only drafts written in Gmail. Drafts
+  saved in Emacs stay in `/opt/mail/drafts` (see "Sending mail").
+- **Colors**, calm as Gmail's dark theme (faces in `custom.el`'s
+  `custom-set-faces`). Nothing is bold. An unread thread has a background
+  a shade lighter than the window (`notmuch-search-unread-face`); read
+  threads keep the normal background. The current line is a faint blue
+  (`hl-line`). Dates, `[n/m]` counts and tags are soft grey. Starred
+  threads keep normal colors and show notmuch's star icon. In a thread,
+  each message header is a soft bar (`notmuch-message-summary-face`).
+- **Hidden tags** (`notmuch-tag-formats`), as Gmail hides them: inbox,
+  unread, sent, draft, attachment, signed, encrypted, important, the tab
+  tags (personal, social, updates, forums, promotions), new, replied,
+  passed and YELLOW_STAR. Labels, spam and trash still show. To see every
+  tag of a message, `+` or `-` then `TAB` completes over them.
+- The settings are in `custom.el` (see "Settings in custom.el" below):
+  `notmuch-tag-formats`, `notmuch-saved-searches`, `notmuch-hello-sections` (the Labels section),
+  `notmuch-search-oldest-first`, `notmuch-show-empty-saved-searches`.
 
 - Threads read with the defaults of notmuch.el. No notmuch option is
   changed. In a thread (`notmuch-show`), messages that match the search are
@@ -532,12 +574,21 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
   `+ unread RET` on it. notmuch then leaves it alone while the thread stays
   open.
 - Tests (synthetic deep and branching threads: point after `n`, `p`,
-  `N`, `P`, `M-n`, `M-p`; collapsed messages stay unread; hello counts;
-  tree order):
+  `N`, `P`, `M-n`, `M-p`; collapsed messages stay unread; hello entries
+  and unread counts; newest first; tree order; the test copy of the
+  settings matches `custom.el`):
 
   ```sh
   emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-threads-test.el -f ert-run-tests-batch-and-exit
   ```
+- **Your check** (after restarting Emacs, or `M-x load-file` on `custom.el`):
+  1. `C-c m m`: the entries above appear in Gmail's order, then Labels.
+     Compare a few unread counts with Gmail's bold numbers (they match
+     after `gmi pull`).
+  2. Open Inbox: no Social/Updates/Forums/Promotions mail, newest thread
+     on top.
+  3. `j a` opens All Mail, `j s` Starred, `j c` Social.
+  4. `t`, type `CHA`, `TAB`: completes to CHAOC and opens it.
 
 ### Fixture extractor (B8)
 
@@ -576,8 +627,18 @@ How it works:
 1. Every way to write mail opens the notmuch composer: `r` and `R` in a
    thread, `m` on the hello screen, `C-x m`, a click on an address in a
    thread, and a `mailto:` link in an HTML mail.
-2. `C-c C-c` first checks the attachments (if the text mentions an
-   attachment and there is none, notmuch asks), then asks "Send message?".
+2. Two send keys, as Gmail's two send buttons. Both close the buffer.
+   - `C-c C-c` (the default): **send and archive**. After the send works,
+     the whole thread you reply to leaves the inbox (`-inbox` on every
+     message of the thread), as Gmail's "Send & archive" does. A new
+     message (not a reply) is only sent.
+   - `C-c C-S-c`: **send** only; the thread stays in the inbox. GUI Emacs
+     only (a terminal cannot type `C-S-c`).
+   - Both add `replied` to the message you answer (stock notmuch,
+     `notmuch-message-replied-tags`).
+   - Either one first checks the attachments (if the text mentions an
+     attachment and there is none, notmuch asks), then asks "Send
+     message?".
 3. message.el pipes the message to `gmi send --quiet -t -C
    /opt/mail/gmarceau.gmail` (lieer), which sends it through the Gmail API.
 4. Gmail keeps the Sent copy. Emacs writes no local copy (no `Fcc`), and the
@@ -585,7 +646,10 @@ How it works:
 5. If gmi fails or prints anything, the send stops with gmi's error and the
    message stays open. There is no fallback (the local `sendmail` never
    reaches Gmail). gmi can print a warning on a send that worked, so look
-   in Gmail's Sent before you send again.
+   in Gmail's Sent before you send again. A failed send archives nothing.
+6. The tag changes (`-inbox`, `+replied`) go to notmuch only. lieer
+   pushes them to Gmail at the next `gmi push` or `gmi sync`. The send
+   itself is immediate.
 
 **Settings.** Customize options in `custom.el`: `mail-user-agent`
 (`notmuch-user-agent`), `message-confirm-send` (`t`),
@@ -625,6 +689,10 @@ output from gmi makes Emacs report a failure, and you might send twice.
   notmuch database (and asks what to do if that fails). It never runs a
   command: notmuch replaces the Fcc of message.el, whose `Fcc: |command`
   pipes the message to a shell.
+- **Send and archive** is `my/mail-send-and-archive` in `mail.el`. It
+  archives from `message-sent-hook`, which runs only after a successful
+  send. It finds the thread from the `In-Reply-To` header (notmuch query
+  `thread:{id:...}`).
 - Tests: `emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-send-test.el -f ert-run-tests-batch-and-exit`.
   They use a stub `sendmail-program` and a temporary Maildir and never send.
 
@@ -639,23 +707,26 @@ output from gmi makes Emacs report a failure, and you might send twice.
    `sent` tag in notmuch.
 5. In Gmail, the long paragraph wraps to the window.
 6. Reply (`r`) to a real HTML-only message and look at the quote.
+7. Reply (`r`) to yourself in a thread that is in the inbox, and send
+   with `C-c C-c`: the thread leaves the inbox in notmuch, and the
+   message you answered has `replied`. After `gmi push`, the thread is
+   archived in Gmail too.
+8. Reply to another inbox thread and send with `C-c C-S-c`: the thread
+   stays in the inbox.
 
 ### Settings in custom.el
 
-The mail reader sets two Customize options in `custom.el`. Without them, a
-restart brings back the values of notmuch: its stock saved searches, and
-the plain part of a message that has both a plain part and an HTML part.
+The mail reader sets these Customize options in `custom.el`. Without them,
+a restart brings back the values of notmuch: its stock saved searches, no
+Labels section, oldest first, and the plain part of a message that has
+both a plain part and an HTML part.
 
-```elisp
-'(notmuch-multipart/alternative-discouraged '("text/plain"))
-'(notmuch-saved-searches
-  '((:name "inbox" :query "tag:inbox" :key "i")
-    (:name "personal" :query "tag:inbox and tag:personal" :key "p")
-    (:name "updates" :query "tag:inbox and tag:updates" :key "u")
-    (:name "forums" :query "tag:inbox and tag:forums" :key "f")
-    (:name "promotions" :query "tag:inbox and tag:promotions" :key "o")
-    (:name "social" :query "tag:inbox and tag:social" :key "s")))
-```
+- `notmuch-multipart/alternative-discouraged` `("text/plain")`
+- `notmuch-saved-searches`, `notmuch-hello-sections`,
+  `notmuch-search-oldest-first` (nil), `notmuch-show-empty-saved-searches`
+  (t). See "Saved searches and thread reading (B7)" for what they hold.
+  `test/mail/mail-threads-test.el` has a copy and checks that it matches
+  `custom.el`.
 
 Known limits: the reader never shows or fetches images. Layout tables
 flatten to their cells. notmuch groups threads by `References` and

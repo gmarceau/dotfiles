@@ -5,8 +5,9 @@
 ;;
 ;; Checks that notmuch.el's stock thread reading works on a deep and a
 ;; branching thread (point after n, p, N, P, M-n, M-p), that the hello
-;; screen lists the six saved searches with counts, and that mail.el's
-;; key leaves notmuch's reply and compose keys alone.
+;; screen mirrors Gmail's sidebar (saved searches, a Labels section,
+;; unread counts, newest first) with the settings of custom.el, and that
+;; mail.el's key leaves notmuch's reply and compose keys alone.
 
 ;;; Code:
 
@@ -25,6 +26,12 @@
   (load (expand-file-name "mail" my/mail-test-emacs-directory) nil t))
 
 (defvar notmuch-saved-searches)
+(defvar notmuch-hello-sections)
+(defvar notmuch-search-oldest-first)
+(defvar notmuch-show-empty-saved-searches)
+(defvar notmuch-tag-formats)
+(declare-function notmuch-tag-format-tag "notmuch-tag")
+(declare-function notmuch-tag-clear-cache "notmuch-tag")
 (defvar notmuch-show-mode-map)
 (defvar notmuch-search-mode-map)
 (defvar notmuch-common-keymap)
@@ -33,6 +40,10 @@
 (declare-function notmuch-search "notmuch")
 (declare-function notmuch-search-show-thread "notmuch")
 (declare-function notmuch-search-find-thread-id "notmuch")
+(declare-function widget-at "wid-edit")
+(declare-function widget-forward "wid-edit")
+(declare-function widget-value "wid-edit")
+(declare-function widget-apply "wid-edit")
 (declare-function notmuch-show-get-message-id "notmuch-show")
 (declare-function notmuch-show-message-visible-p "notmuch-show")
 (declare-function notmuch-show-move-to-message-top "notmuch-show")
@@ -42,14 +53,53 @@
 
 ;;;; Fixtures
 
+;; The four hello-screen settings, copied from custom.el (README.md
+;; describes them).  `my/mail-threads-custom-el-in-step' checks the copy.
+
+(defconst my/mail-threads-test-primary
+  "tag:inbox and not tag:social and not tag:updates and not tag:forums and not tag:promotions"
+  "Gmail's Primary tab: the inbox without the other tabs.")
+
 (defconst my/mail-threads-test-saved-searches
-  '((:name "inbox" :query "tag:inbox" :key "i")
-    (:name "personal" :query "tag:inbox and tag:personal" :key "p")
-    (:name "updates" :query "tag:inbox and tag:updates" :key "u")
-    (:name "forums" :query "tag:inbox and tag:forums" :key "f")
-    (:name "promotions" :query "tag:inbox and tag:promotions" :key "o")
-    (:name "social" :query "tag:inbox and tag:social" :key "s"))
-  "The value of `notmuch-saved-searches' in custom.el (README.md has it too).")
+  `((:name "Inbox" :query ,my/mail-threads-test-primary :key "i"
+     :count-query ,(concat my/mail-threads-test-primary " and tag:unread"))
+    (:name "Inbox (all tabs)" :query "tag:inbox" :count-query "tag:inbox and tag:unread")
+    (:name "Starred" :query "tag:flagged" :key "s" :count-query "tag:flagged and tag:unread")
+    (:name "Important" :query "tag:important" :count-query "tag:important and tag:unread")
+    (:name "Sent" :query "tag:sent" :count-query "tag:sent and tag:unread")
+    (:name "Drafts" :query "tag:draft")
+    (:name "All Mail" :query "*" :key "a" :count-query "tag:unread")
+    (:name "Social" :query "tag:inbox and tag:social" :key "c" :count-query "tag:inbox and tag:social and tag:unread")
+    (:name "Updates" :query "tag:inbox and tag:updates" :key "u" :count-query "tag:inbox and tag:updates and tag:unread")
+    (:name "Forums" :query "tag:inbox and tag:forums" :count-query "tag:inbox and tag:forums and tag:unread")
+    (:name "Promotions" :query "tag:inbox and tag:promotions" :count-query "tag:inbox and tag:promotions and tag:unread")
+    (:name "Spam" :query "tag:spam" :count-query "tag:spam and tag:unread")
+    (:name "Trash" :query "tag:trash" :count-query "tag:trash and tag:unread"))
+  "The value of `notmuch-saved-searches' in custom.el.")
+
+(defconst my/mail-threads-test-labels
+  '("CHAOC" "cold-outreach" "main" "marketing" "newsletter" "paton-family"
+    "transaction")
+  "The Gmail labels of the Labels section, in Gmail's order.")
+
+(defconst my/mail-threads-test-hello-sections
+  `(notmuch-hello-insert-header notmuch-hello-insert-saved-searches
+    (notmuch-hello-insert-searches
+     "Labels" ,(mapcar (lambda (l) (cons l (concat "tag:" l)))
+                       my/mail-threads-test-labels)
+     :filter-count "tag:unread" :show-empty-searches t)
+    notmuch-hello-insert-search notmuch-hello-insert-recent-searches
+    notmuch-hello-insert-alltags notmuch-hello-insert-footer)
+  "The value of `notmuch-hello-sections' in custom.el.")
+
+(defmacro my/mail-threads-test-with-settings (&rest body)
+  "Run BODY with the hello-screen settings of custom.el."
+  (declare (indent 0))
+  `(let ((notmuch-saved-searches my/mail-threads-test-saved-searches)
+         (notmuch-hello-sections my/mail-threads-test-hello-sections)
+         (notmuch-search-oldest-first nil)
+         (notmuch-show-empty-saved-searches t))
+     ,@body))
 
 (defun my/mail-threads-test-chain (prefix n day subject)
   "Return N messages PREFIX1..PREFIXn@example.com, each replying to the last.
@@ -107,6 +157,16 @@ Dated so that date order (r r1 r2 r1a) differs from thread order (r r1 r1a r2)."
     (my/mail-test-notmuch "tag" (concat "+" tab) "--"
                           (format "id:%s@example.com" tab))))
 
+(defun my/mail-threads-test-tag-sidebar ()
+  "Tabs, plus read messages, a label and spam, for the hello-screen counts.
+d1 and d2 are read; the branching thread has the label CHAOC, and r is
+read; the forums message is spam."
+  (my/mail-threads-test-tag-tabs)
+  (my/mail-test-notmuch "tag" "-unread" "--"
+                        "id:d1@example.com or id:d2@example.com or id:r@example.com")
+  (my/mail-test-notmuch "tag" "+CHAOC" "--" "subject:Branching")
+  (my/mail-test-notmuch "tag" "+spam" "--" "id:forums@example.com"))
+
 ;;;; Helpers
 
 (defun my/mail-threads-test-wait ()
@@ -131,7 +191,40 @@ Dated so that date order (r r1 r2 r1a) differs from thread order (r r1 r1a r2)."
               (my/mail-test-notmuch "count" (format "id:%s@example.com and tag:unread"
                                                     id)))))
 
+;;;; Helpers for the hello screen
+
+(defun my/mail-threads-test-hello-entries ()
+  "The (NAME . COUNT) of each search button above the Search box, by name.
+Buttons with no count in front of them (edit, hide) are left out."
+  (let ((end (save-excursion (goto-char (point-min))
+                             (search-forward "Search: ")))
+        (entries nil))
+    (goto-char (point-min))
+    (while (progn (widget-forward 1) (< (point) end))
+      (when (looking-back "\\([0-9]+\\) " (line-beginning-position))
+        (push (cons (widget-value (widget-at)) (string-to-number (match-string 1)))
+              entries)))
+    (sort entries (lambda (a b) (string< (car a) (car b))))))
+
+(defun my/mail-threads-test-custom-value (variable)
+  "The value custom.el's `custom-set-variables' gives VARIABLE."
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "custom.el" my/mail-test-emacs-directory))
+    (let ((form (cl-loop for f = (read (current-buffer))
+                         when (eq (car-safe f) 'custom-set-variables) return f)))
+      (eval (cadr (cadr (cl-find variable (cdr form) :key (lambda (e) (car (cadr e))))))
+            t))))
+
 ;;;; Tests
+
+(ert-deftest my/mail-threads-custom-el-in-step ()
+  "The settings copied in this file are the ones in custom.el."
+  (should (equal (my/mail-threads-test-custom-value 'notmuch-saved-searches)
+                 my/mail-threads-test-saved-searches))
+  (should (equal (my/mail-threads-test-custom-value 'notmuch-hello-sections)
+                 my/mail-threads-test-hello-sections))
+  (should (eq (my/mail-threads-test-custom-value 'notmuch-search-oldest-first) nil))
+  (should (eq (my/mail-threads-test-custom-value 'notmuch-show-empty-saved-searches) t)))
 
 (ert-deftest my/mail-threads-key-leaves-notmuch-keys ()
   "C-c m m opens notmuch; notmuch's reply and compose keys stay stock."
@@ -148,22 +241,77 @@ Dated so that date order (r r1 r2 r1a) differs from thread order (r r1 r1a r2)."
   (should (eq (keymap-lookup notmuch-search-mode-map "R")
               'notmuch-search-reply-to-thread)))
 
+(ert-deftest my/mail-threads-tag-formats-hide-system-tags ()
+  "custom.el's `notmuch-tag-formats' hides system tags and tabs, keeps labels."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (require 'notmuch)
+  (let ((notmuch-tag-formats
+         (my/mail-threads-test-custom-value 'notmuch-tag-formats)))
+    ;; Earlier tests may have cached tags formatted with the stock value.
+    (notmuch-tag-clear-cache)
+    (dolist (tag '("inbox" "unread" "sent" "draft" "attachment" "important"
+                   "personal" "social" "updates" "forums" "promotions" "new"
+                   "replied" "YELLOW_STAR"))
+      (should-not (notmuch-tag-format-tag (list tag) (list tag) tag)))
+    (dolist (tag '("CHAOC" "newsletter" "main" "trash" "spam"))
+      (should (equal (notmuch-tag-format-tag (list tag) (list tag) tag) tag)))))
+
 (ert-deftest my/mail-threads-hello-lists-saved-searches ()
-  "The hello screen lists inbox and the five tabs, each with its count."
+  "The hello screen lists the sidebar and the labels, with unread counts.
+Entries with no unread messages stay; Drafts counts all its messages."
   (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
   (my/mail-test-with-notmuch (my/mail-threads-test-messages)
-    (my/mail-threads-test-tag-tabs)
+    (my/mail-threads-test-tag-sidebar)
     (require 'notmuch)
-    (let ((notmuch-saved-searches my/mail-threads-test-saved-searches))
+    (my/mail-threads-test-with-settings
       (notmuch-hello)
       (should (eq major-mode 'notmuch-hello-mode))
-      ;; inbox: 12 messages; personal: the 5 deep-thread messages;
-      ;; updates: the 4 branching messages.
-      (dolist (expected '(("inbox" . 12) ("personal" . 5) ("updates" . 4)
-                          ("forums" . 1) ("promotions" . 1) ("social" . 1)))
-        (goto-char (point-min))
-        (should (re-search-forward
-                 (format "\\_<%d %s\\_>" (cdr expected) (car expected)) nil t))))))
+      ;; 12 messages, 3 read, forums@ is spam (excluded from other searches).
+      ;; Inbox (Primary): the deep thread, d3..d5 unread.  CHAOC: r1 r2 r1a.
+      (should (equal (my/mail-threads-test-hello-entries)
+                     (sort (copy-sequence
+                            '(("Inbox" . 3) ("Inbox (all tabs)" . 8)
+                              ("Starred" . 0) ("Important" . 0) ("Sent" . 0)
+                              ("Drafts" . 0) ("All Mail" . 8) ("Social" . 1)
+                              ("Updates" . 3) ("Forums" . 0) ("Promotions" . 1)
+                              ("Spam" . 1) ("Trash" . 0)
+                              ("CHAOC" . 3) ("cold-outreach" . 0) ("main" . 0)
+                              ("marketing" . 0) ("newsletter" . 0)
+                              ("paton-family" . 0) ("transaction" . 0)))
+                           (lambda (a b) (string< (car a) (car b))))))
+      ;; The Labels section comes after the saved searches, before Search.
+      (goto-char (point-min))
+      (let ((labels (search-forward "Labels: ")))
+        (should (< labels (save-excursion (search-forward "Search: "))))
+        (should (< (save-excursion (goto-char (point-min))
+                                   (search-forward "Trash"))
+                   labels))))))
+
+(ert-deftest my/mail-threads-hello-newest-first ()
+  "A hello-screen button lists threads newest first, as Gmail does."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-test-with-notmuch (my/mail-threads-test-messages)
+    (my/mail-threads-test-tag-sidebar)
+    (require 'notmuch)
+    (my/mail-threads-test-with-settings
+      (notmuch-hello)
+      (goto-char (point-min))
+      (search-forward "All Mail")
+      (widget-apply (widget-at (match-beginning 0)) :notify)
+      (set-buffer (window-buffer (selected-window)))
+      (my/mail-threads-test-wait)
+      (goto-char (point-min))
+      ;; Branching (Dec 8), deep (Dec 7), social (Dec 3), promotions (Dec 2);
+      ;; forums@ is spam, so not in All Mail.
+      (should (equal (cl-loop while (notmuch-search-find-thread-id)
+                              collect (string-trim
+                                       (my/mail-test-notmuch
+                                        "search" "--output=messages" "--limit=1"
+                                        "--sort=oldest-first"
+                                        (notmuch-search-find-thread-id)))
+                              do (forward-line 1))
+                     '("id:r@example.com" "id:d1@example.com"
+                       "id:social@example.com" "id:promotions@example.com"))))))
 
 (ert-deftest my/mail-threads-navigate ()
   "Stock n, p, N, P, M-n, M-p on a deep and a branching thread.

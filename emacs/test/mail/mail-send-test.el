@@ -421,4 +421,73 @@ notmuch (`mail-user-agent' is notmuch-user-agent)."
         (should (derived-mode-p 'notmuch-message-mode))
         (should (equal (message-fetch-field "To") "dave@example.com"))))))
 
+;;;; 8. Send and archive
+
+(defun my/mail-send-test-ids (query)
+  "Return the sorted message ids (no angle brackets) matching QUERY."
+  (sort (split-string (my/mail-test-notmuch "search" "--output=messages"
+                                            "--exclude=false" query)
+                      "\n" t)
+        #'string<))
+
+(defun my/mail-send-test-two-threads ()
+  "Return the three-message lunch thread plus an unrelated thread.
+notmuch tags them all inbox."
+  (append (my/mail-test-fixture-thread)
+          (list (my/mail-test-message :message-id "other@example.com"
+                                      :subject "Something else"))))
+
+(defun my/mail-send-test-reply-with-key (key)
+  "Reply to b@example.com, write a line, and press KEY to send.
+KEY runs whatever command the compose buffer binds to it."
+  (my/mail-test-no-network
+    (require 'notmuch)
+    (notmuch-mua-new-reply "id:b@example.com")
+    (insert "Noon it is.\n")
+    (call-interactively (keymap-lookup nil key))))
+
+(ert-deftest my/mail-send-default-key-archives-the-thread ()
+  "C-c C-c sends and removes inbox from every message of the thread
+replied to; another thread keeps inbox; the answered message gets
+replied."
+  (my/mail-send-test-with-stub (dir "" (my/mail-send-test-two-threads))
+    (my/mail-send-test-reply-with-key "C-c C-c")
+    (should (my/mail-send-test-file dir "stdin"))
+    (should (equal (my/mail-send-test-ids "tag:inbox")
+                   '("id:other@example.com")))
+    (should (equal (my/mail-send-test-ids "tag:replied")
+                   '("id:b@example.com")))))
+
+(ert-deftest my/mail-send-plain-key-keeps-the-inbox ()
+  "C-c C-S-c only sends: the thread keeps inbox; the answered message
+gets replied."
+  (my/mail-send-test-with-stub (dir "" (my/mail-send-test-two-threads))
+    (my/mail-send-test-reply-with-key "C-c C-S-c")
+    (should (my/mail-send-test-file dir "stdin"))
+    (should (equal (my/mail-send-test-ids "tag:inbox")
+                   '("id:a@example.com" "id:b@example.com"
+                     "id:c@example.com" "id:other@example.com")))
+    (should (equal (my/mail-send-test-ids "tag:replied")
+                   '("id:b@example.com")))))
+
+(ert-deftest my/mail-send-and-archive-new-message-only-sends ()
+  "A new message (no In-Reply-To) is sent; no tag changes."
+  (my/mail-send-test-with-stub (dir "" (my/mail-send-test-two-threads))
+    (let ((before (my/mail-test-notmuch "dump")))
+      (notmuch-mua-mail "bob@example.com" "Lunch")
+      (message-goto-body)
+      (insert "Hello.\n")
+      (my/mail-send-and-archive)
+      (should (my/mail-send-test-file dir "stdin"))
+      (should (equal (my/mail-test-notmuch "dump") before)))))
+
+(ert-deftest my/mail-send-and-archive-failure-archives-nothing ()
+  "If gmi fails, the send signals an error and the thread keeps inbox."
+  (my/mail-send-test-with-stub (nil "exit 1" (my/mail-send-test-two-threads))
+    (should (string-match-p "\\`Sending\\.\\.\\.failed"
+                            (cadr (should-error
+                                   (my/mail-send-test-reply-with-key
+                                    "C-c C-c")))))
+    (should (equal (length (my/mail-send-test-ids "tag:inbox")) 4))))
+
 ;;; mail-send-test.el ends here
