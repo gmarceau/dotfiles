@@ -438,6 +438,41 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 
 ### Markdown fontification and safe links (B6)
 
+- **HTML mail looks as it does in `markdown-view-mode`.** Headings,
+  bold, italics, code, lists (bullets) and quotes are styled, and the
+  markup (`**`, `[`, `](URL)`, `# `) is hidden. The thread buffer isn't
+  put in a Markdown mode: `my/mail-fontify-markdown` fontifies each part
+  in a temporary `markdown-view-mode` buffer and copies it back with
+  markdown-mode's text properties (faces, hidden markup, link keymap,
+  help-echo). The thread hides the `markdown-markup` invisibility spec,
+  as markdown-view-mode does (`markdown-mode` from ELPA, loaded with the
+  first HTML part; it must be installed).
+- notmuch puts a URL button on every URL in the thread, the hidden URL
+  of a Markdown link too, and its underline showed around the link
+  text; `my/mail-unbutton-hidden-urls` (advice after
+  `notmuch-show-buttonise-links`) removes the buttons on hidden text.
+- **Links.** The text of a link is clickable as in markdown-view-mode
+  (markdown-mode's link keymap and help-echo): `RET`, mouse-1 or mouse-2
+  open the URL in the browser, and `RET` on a link doesn't toggle the
+  message. They go through `my/mail-follow-link`, not markdown-mode's
+  command: only `http` and `https` links open, anything else (`mailto:`,
+  `javascript:`, `cid:`, a relative link) is an error; `mailto` waits for
+  writing mail from Emacs (bead `dotfiles-9r9`). markdown-mode
+  would open a relative link or a mailto address as a local file, and
+  `markdown-follow-link-functions` (`gm/markdown-open-externally`) could
+  hand it to macOS `open`; a link in mail is untrusted. A bare URL keeps
+  notmuch's own button (goto-address: `RET` and mouse-2 open it).
+- **Images are never shown or fetched.** `![alt](URL)` shows as its alt
+  text, a link to the image; an image without alt text shows nothing. A
+  linked image (`<a><img></a>`) shows as a link to the link's URL,
+  labelled with the image's alt text, else its title, else `image`; the
+  Lua filter does it, so pandoc writes a plain `[label](URL)`.
+- Quote folding (B5) runs on the styled text and works as before;
+  replies keep notmuch's indentation. Pandoc writes paragraphs on one
+  line (`--wrap=none`), so long lines need `visual-line-mode`.
+- Nothing for `custom.el`. Tests: the B6 section of
+  `test/mail/mail-test.el` (fixture `eml/markdown-styled-reply.eml`).
+
 ### Saved searches and thread reading (B7)
 
 - **`C-c m m`** opens the notmuch hello screen (`notmuch`). `C-x m`

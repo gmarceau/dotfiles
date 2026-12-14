@@ -1,10 +1,11 @@
 ;;; mail.el --- Reading mail with notmuch  -*- lexical-binding: t -*-
 
-;; notmuch.el comes from Homebrew's notmuch formula (never from MELPA),
-;; so the Emacs side always matches the notmuch command it talks to.
-;; Loading this file only puts notmuch's autoloads in place: notmuch
-;; itself loads the first time a notmuch command runs (M-x notmuch).
-;; If the directory is missing (no notmuch installed), a warning says so.
+;; notmuch.el comes from the Homebrew notmuch formula, not from MELPA.
+;; So it always matches the notmuch command it talks to.
+;; Loading this file only sets up the notmuch autoloads.  notmuch itself
+;; loads the first time a notmuch command runs (M-x notmuch).
+;; If the directory is missing (notmuch is not installed), Emacs shows
+;; a warning.
 ;; Tests: test/mail/ (see README.md, "Mail").
 
 ;;; Code:
@@ -15,16 +16,18 @@
 
 (defcustom my/mail-notmuch-lisp-directory
   "/opt/homebrew/share/emacs/site-lisp/notmuch"
-  "Directory holding the notmuch.el that ships with the notmuch command.
-When it doesn't exist, mail.el warns and sets nothing up."
+  "Directory with the notmuch.el that comes with the notmuch command.
+If the directory does not exist, mail.el shows a warning and sets up
+nothing."
   :type 'directory)
 
 (declare-function notmuch-cli-version "notmuch-lib")
 (defvar notmuch-emacs-version)
 
 (defun my/mail-check-notmuch-version ()
-  "Warn when notmuch.el and the notmuch command differ in version.
-Run once, when notmuch first loads; it starts one `notmuch --version'."
+  "Warn if the versions of notmuch.el and the notmuch command differ.
+Runs once, when notmuch first loads.  It starts one `notmuch --version'
+process."
   (let ((cli (notmuch-cli-version)))
     (unless (equal cli notmuch-emacs-version)
       (display-warning
@@ -46,19 +49,19 @@ or set `my/mail-notmuch-lisp-directory'"
 
 ;;; B7: saved searches and keys
 
-;; Threads read with notmuch.el's own keys and options, unchanged (see
+;; Threads use the keys and options of notmuch.el, unchanged (see
 ;; README.md, "Saved searches and thread reading").  The saved searches
 ;; (inbox and the five Gmail tabs) are `notmuch-saved-searches' in
-;; custom.el.  One key here: C-c m m opens the notmuch hello screen.  It
-;; leaves `C-x m' (compose) and notmuch's own keys alone.
+;; custom.el.  This file adds one key: C-c m m opens the notmuch hello
+;; screen.  It does not change `C-x m' (compose) or the keys of notmuch.
 (defvar personal-map)                   ; from editing.el, loaded first
 (declare-function notmuch "notmuch")
 (keymap-set personal-map "m m" #'notmuch)
 
-;; SPC in a thread scrolls and moves to the next message, but never
-;; archives: notmuch's default, `notmuch-show-advance-and-archive',
-;; removes inbox at the end of the thread, which lieer pushes to Gmail.
-;; Archive on purpose with a, A, x or X.
+;; SPC in a thread scrolls and moves to the next message.  It never
+;; archives.  The notmuch default, `notmuch-show-advance-and-archive',
+;; removes the inbox tag at the end of the thread, and lieer pushes that
+;; change to Gmail.  To archive, use a, A, x or X.
 (defvar notmuch-show-mode-map)
 (declare-function notmuch-show-advance "notmuch-show")
 (with-eval-after-load 'notmuch-show
@@ -66,19 +69,19 @@ or set `my/mail-notmuch-lisp-directory'"
 
 ;;; HTML mail as Markdown
 
-;; How an HTML part reaches the screen.  In notmuch-show buffers,
-;; `my/mail-show-setup' sets `mm-text-html-renderer' buffer-locally to
-;; `my/mail-render-html-part'.  Since that isn't `shr', notmuch hands
-;; HTML parts to Gnus' mm, which calls `my/mail-render-html-part' with
-;; the part's handle: it decodes the HTML, converts it to Markdown with
-;; pandoc and inserts it.
+;; In a notmuch-show buffer, `my/mail-show-setup' sets
+;; `mm-text-html-renderer' to `my/mail-render-html-part' (buffer-local).
+;; This value is not `shr', so notmuch gives HTML parts to the Gnus mm
+;; library.  mm calls `my/mail-render-html-part' with the handle of the
+;; part.  That function decodes the HTML, converts it to Markdown with
+;; pandoc, and inserts the Markdown.
 
 (defconst my/mail-pandoc-filter
   (expand-file-name "mail-pandoc-minimal.lua"
                     (file-name-directory
                      (or load-file-name byte-compile-current-file
                          buffer-file-name)))
-  "Lua filter for pandoc: flattens tables.")
+  "Lua filter for pandoc.  It flattens tables.")
 
 (defconst my/mail-pandoc-format
   (concat "markdown"
@@ -86,24 +89,28 @@ or set `my/mail-notmuch-lisp-directory'"
           "-bracketed_spans-link_attributes-header_attributes"
           "-inline_code_attributes"
           "-escaped_line_breaks-smart")
-  "Pandoc's Markdown without raw HTML or attribute syntax.
-Without escaped_line_breaks a line break is two trailing spaces, not a
-backslash; without smart, -- and quotes aren't backslash-escaped.")
+  "Pandoc Markdown format, without raw HTML and attribute syntax.
+Without escaped_line_breaks, a line break is two trailing spaces, not a
+backslash.  Without smart, pandoc does not backslash-escape -- and
+quotes.")
 
 (defun my/mail-html-to-markdown (html)
   "Convert HTML to Markdown with pandoc and `my/mail-pandoc-filter'.
-Signal an error, with pandoc's messages, when pandoc is missing, fails
-or warns (for example about input that isn't valid UTF-8)."
+Signal an error, with the messages of pandoc, if pandoc is missing,
+fails, or gives a warning (for example, for input that is not valid
+UTF-8)."
   (with-temp-buffer
     (insert html)
     (let* ((coding-system-for-write 'utf-8-unix)
            (coding-system-for-read 'utf-8-unix)
-           ;; stderr goes into the buffer too: with --fail-if-warnings
-           ;; pandoc writes nothing to stderr when it succeeds.
+           ;; The buffer also receives stderr.  With --fail-if-warnings,
+           ;; pandoc writes nothing to stderr when it succeeds, so the
+           ;; buffer then holds only the output.
            (status (call-process-region
                     (point-min) (point-max) "pandoc" t t nil
-                    ;; html+raw_html: an <iframe> stays raw HTML (dropped
-                    ;; by the writer) instead of pandoc fetching its src.
+                    ;; html+raw_html: an <iframe> stays raw HTML, and
+                    ;; the writer drops it.  Without this, pandoc
+                    ;; fetches the src of the iframe.
                     "--sandbox" "--fail-if-warnings" "--from=html+raw_html"
                     (concat "--to=" my/mail-pandoc-format)
                     "--wrap=none"
@@ -113,10 +120,10 @@ or warns (for example about input that isn't valid UTF-8)."
                status (string-trim (buffer-string))))
       (buffer-string))))
 
-;; mm (Gnus' MIME library) is loaded by notmuch; the macros
-;; `mm-with-part' and `mm-handle-type' are needed only to compile.  When
-;; mail.el is loaded as source, mm is not loaded at startup: the macros
-;; expand when the functions first run, after notmuch has loaded mm.
+;; notmuch loads mm (the Gnus MIME library).  The macros `mm-with-part'
+;; and `mm-handle-type' are needed only to compile.  When mail.el loads
+;; as source, mm is not loaded at startup.  The macros expand when the
+;; functions first run, after notmuch has loaded mm.
 (eval-when-compile
   (when (bound-and-true-p byte-compile-current-file)
     (require 'mm-decode)))
@@ -129,8 +136,8 @@ or warns (for example about input that isn't valid UTF-8)."
 
 (defun my/mail-html-part-string (handle)
   "Return the HTML of the mm HANDLE as a decoded string.
-The charset comes from the part's Content-Type, else UTF-8.  An
-unknown charset is an error."
+Use the charset from the Content-Type of the part.  If the part has
+none, use UTF-8.  Signal an error for an unknown charset."
   (let* ((charset (mail-content-type-get (mm-handle-type handle) 'charset))
          (coding (if charset
                      (or (mm-charset-to-coding-system charset nil t)
@@ -145,36 +152,156 @@ unknown charset is an error."
   "Insert the HTML part HANDLE at point as Markdown.
 This is the `mm-text-html-renderer' of notmuch-show buffers.  If pandoc
 fails, notmuch shows the error in place of the part.
-Quoted text (Markdown `>' lines, as pandoc writes an HTML blockquote,
-Gmail's quoted replies included) is folded like a plain-text citation,
-and a short signature after `-- ' too: notmuch's own citation regexp
-does it, so any Markdown blockquote in the mail is folded as well."
+Quoted text is folded like a plain-text citation.  Quoted text is
+Markdown `>' lines, which pandoc writes for an HTML blockquote (this
+includes the quoted replies of Gmail).  A short signature after `-- ' is
+folded too.  The citation regexp of notmuch does this, so it also folds
+any other Markdown blockquote in the mail."
   (let ((beg (point)))
-    (mm-insert-inline handle (my/mail-html-to-markdown
-                              (my/mail-html-part-string handle)))
+    (mm-insert-inline handle (my/mail-fontify-markdown
+                              (my/mail-html-to-markdown
+                               (my/mail-html-part-string handle))))
     (save-restriction
       (narrow-to-region beg (point))
       (notmuch-wash-excerpt-citations nil nil))))
+
+;; Styling.  The thread buffer holds several messages and their headers,
+;; so this code does not turn on a Markdown mode there.  Instead,
+;; `markdown-view-mode' fontifies the Markdown of each part in a
+;; temporary buffer.  The code copies the text back with its text
+;; properties, as `markdown-fontify-code-block-natively' does for code
+;; blocks.  The markup stays in the text.  The `markdown-markup'
+;; invisibility spec hides it (see `my/mail-show-setup').  So the link
+;; commands and help-echo of markdown-mode work in the thread.
+;; markdown-mode loads with the first HTML part, not at startup.
+
+(defvar markdown-mode-mouse-map)
+(declare-function markdown-view-mode "markdown-mode")
+(declare-function markdown-link-url "markdown-mode")
+
+(defun my/mail-follow-link (&optional event)
+  "Open the Markdown link at point, or at the mouse EVENT, in the browser.
+Open only http and https links.  A link in a mail is untrusted.  The
+command of markdown-mode would open a relative link or a mailto address
+as a local file (and `markdown-follow-link-functions' can give it to
+macOS open).  mailto links do not open until Emacs can write mail."
+  (interactive (list last-nonmenu-event))
+  (when (mouse-event-p event)
+    (posn-set-point (event-start event)))
+  (let ((url (markdown-link-url))
+        (case-fold-search t))
+    (unless (and url (string-match-p "\\`https?://" url))
+      (user-error "Not opening %s: only http and https links open"
+                  (or url "this link")))
+    (browse-url url)))
+
+(defvar my/mail-link-map
+  (define-keymap "RET" #'my/mail-follow-link
+                 "<mouse-2>" #'my/mail-follow-link)
+  "Keymap on a Markdown link in a message.
+Its parent is the link keymap of markdown-mode (mouse-1 follows through
+its follow-link).  RET and mouse-2 call `my/mail-follow-link'.  So RET on
+a link follows the link and does not fold the message.")
+
+(with-eval-after-load 'markdown-mode
+  (set-keymap-parent my/mail-link-map markdown-mode-mouse-map))
+
+(defun my/mail-view-mode-text (markdown)
+  "Return MARKDOWN fontified by `markdown-view-mode' in a temporary buffer.
+The text has no `fontified' property.  So the jit-lock of notmuch (URL
+and id: buttons) runs over the text when it is in the thread buffer."
+  (with-temp-buffer
+    (insert markdown)
+    (delay-mode-hooks (markdown-view-mode))
+    (font-lock-ensure)
+    (let ((text (buffer-string)))
+      (remove-text-properties 0 (length text) '(fontified nil) text)
+      text)))
+
+(defun my/mail-use-link-map (text)
+  "Replace the link keymap of markdown-mode in TEXT with `my/mail-link-map'.
+Modify TEXT and return it.
+Fontifying puts the link keymap of markdown-mode,
+`markdown-mode-mouse-map', in the `keymap' property of every link.  This
+keymap is wrong for a mail, for two reasons.
+First, a link in a mail is untrusted.  Mouse-2 calls
+`markdown-follow-thing-at-point', which opens a relative link or a
+mailto address as a local file.
+Second, the keymap does not bind RET, but `notmuch-show-mode-map' binds
+RET to `notmuch-show-toggle-message'.  Emacs checks a `keymap' text
+property before the keymap of the mode.  If the property does not bind a
+key, Emacs continues to the keymap of the mode.  So RET on a link folds
+the message and does not follow the link.
+`my/mail-link-map' opens only http and https links, and binds RET and
+mouse-2.  Both bindings take priority over notmuch.  The loop replaces
+the keymap in each run of the `keymap' property."
+  (let ((pos 0))
+    (while (setq pos (text-property-any pos (length text) 'keymap
+                                        markdown-mode-mouse-map text))
+      (let ((end (or (next-single-property-change pos 'keymap text)
+                     (length text))))
+        (put-text-property pos end 'keymap my/mail-link-map text)
+        (setq pos end))))
+  text)
+
+(defun my/mail-fontify-markdown (markdown)
+  "Return MARKDOWN with the text properties of `markdown-view-mode'.
+The text has styles for headings, emphasis, lists, quotes and code.  The
+markup stays in the text and is hidden.  Links open with the commands of
+markdown-mode, as in a markdown-view-mode buffer.  Images never display
+\(the Lua filter gives a linked image a text label)."
+  (require 'markdown-mode)
+  (my/mail-use-link-map (my/mail-view-mode-text markdown)))
+
+;; notmuch makes a button of every URL in the thread, including the
+;; hidden URL of a Markdown link.  The underline of that button shows
+;; around the link text.  Remove the buttons on hidden text.
+(defun my/mail-unbutton-hidden-urls (start end)
+  "Remove the URL buttons of notmuch on invisible text from START to END.
+Runs after `notmuch-show-buttonise-links', on the same lines."
+  (save-excursion
+    (dolist (overlay (overlays-in (progn (goto-char start)
+                                         (line-beginning-position))
+                                  (progn (goto-char end)
+                                         (line-end-position))))
+      (when (and (overlay-get overlay 'goto-address)
+                 (invisible-p (overlay-start overlay)))
+        (delete-overlay overlay)))))
+
+(advice-add 'notmuch-show-buttonise-links :after
+            #'my/mail-unbutton-hidden-urls)
 
 (declare-function notmuch-show-mime-type "notmuch-show")
 (declare-function notmuch-match-content-type "notmuch-lib")
 (defvar notmuch-show-insert-header-p-function)
 
 (defun my/mail-part-button-p (part _hide)
-  "Non-nil when PART gets a part button: only attachments do.
-An attachment is a part with a file name, or one that is neither text/*
-nor multipart/*.  This is `notmuch-show-insert-header-p-function' in
-notmuch-show buffers.  A part notmuch hides and gives no button (the
-alternative not chosen) isn't inserted at all."
+  "Return non-nil if PART gets a button line in the thread.
+Normally, notmuch shows a line such as \"[ text/html ]\" above each part,
+except a first text/plain part.  These lines show MIME structure that
+the reader does not need, and they clutter the message.  So only an
+attachment gets one.  The reader uses its button to open or save the
+attachment.
+An attachment is a part with a file name, or a part that is not text/*
+and not multipart/*.
+If notmuch hides a part (the alternative it did not choose) and this
+function returns nil, notmuch does not insert the part at all.
+notmuch adds a button to a part that is too long, deep or high,
+whatever this function returns.  The reader needs that button to show
+the part.
+This is `notmuch-show-insert-header-p-function' in notmuch-show
+buffers.  The second argument is not used."
   (let ((type (notmuch-show-mime-type part)))
     (or (plist-get part :filename)
         (not (or (notmuch-match-content-type type "text/*")
                  (notmuch-match-content-type type "multipart/*"))))))
 
 (defun my/mail-show-setup ()
-  "Show this notmuch-show buffer's HTML parts as Markdown.
-Part buttons only for attachments (see `my/mail-part-button-p')."
+  "Show the HTML parts in this notmuch-show buffer as Markdown.
+The Markdown markup is hidden, as in markdown-view-mode.  Only
+attachments get part buttons (see `my/mail-part-button-p')."
   (setq-local mm-text-html-renderer #'my/mail-render-html-part)
+  (add-to-invisibility-spec 'markdown-markup)
   (setq-local notmuch-show-insert-header-p-function #'my/mail-part-button-p))
 
 (add-hook 'notmuch-show-mode-hook #'my/mail-show-setup)

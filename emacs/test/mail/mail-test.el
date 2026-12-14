@@ -13,7 +13,13 @@
                           (file-name-directory (or load-file-name
                                                    byte-compile-current-file
                                                    buffer-file-name))))
-  (load (expand-file-name "mail" my/mail-test-emacs-directory) nil t))
+  (load (expand-file-name "mail" my/mail-test-emacs-directory) nil t)
+  ;; markdown-mode (B6) comes from the user's ELPA directory; emacs -Q
+  ;; doesn't put it on load-path.
+  (push (or (car (file-expand-wildcards
+                  (expand-file-name "~/.emacs.d/elpa/markdown-mode-*")))
+            (error "markdown-mode is not installed in ~/.emacs.d/elpa"))
+        load-path))
 
 (declare-function notmuch-show "notmuch-show")
 (declare-function notmuch-show-handlers-for "notmuch-show")
@@ -128,7 +134,7 @@ If this fails, notmuch.el changed how it shows HTML: mail.el's
                                          my/mail-test-newsletter-html))
       (let ((text (my/mail-test-body
                    (my/mail-test-show-text "news@example.com"))))
-        (should (string-search "# Weekly News" text))
+        (should (string-search "Weekly News" text))
         (should (string-search "Hello **reader**, see [our site](https://example.com/a) and [another](https://example.com/b)."
                                text))
         (should (string-search "Again [our site](https://example.com/a)." text))
@@ -384,5 +390,218 @@ the first lines show, the middle is hidden behind a citation button."
     (should (eq notmuch-show-insert-header-p-function #'my/mail-part-button-p))
     (should (eq (default-value 'notmuch-show-insert-header-p-function)
                 'notmuch-show-insert-header-p))))
+
+;;;; Markdown styling and safe links (B6)
+
+(defconst my/mail-test-styled-markdown
+  (concat
+   "# Weekly Notes\n\n"
+   "Hello **reader**, *please* run `make test` and "
+   "[Continue reading](https://example.com/story?a=1#x).\n\n"
+   "- First item\n- Second item\n\n&nbsp;\n\n"
+   "    line one\n    line two\n\n"
+   "[Paul Krugman](http://example.com/krugman)\n\n"
+   "[Paul Krugman](http://example.com/krugman \"More Articles\")\n\n"
+   "![Logo](https://example.com/logo.png) ![](cid:pixel)\n\n"
+   "[Bad link](javascript:alert(1)) [Write to Carol](mailto:carol@example.com)"
+   " https://example.com/bare\n\n"
+   "> Quoted line.\n")
+  "What pandoc writes for eml/markdown-styled-reply.eml.")
+
+(defun my/mail-test-visible (string)
+  "Return STRING as it shows: invisible text dropped, display strings
+in place of the text they cover."
+  (let ((pos 0) (out ""))
+    (while (< pos (length string))
+      (let ((next (or (next-property-change pos string) (length string)))
+            (display (get-text-property pos 'display string)))
+        (unless (get-text-property pos 'invisible string)
+          (setq out (concat out (if (stringp display)
+                                    display
+                                  (substring-no-properties string pos next)))))
+        (setq pos next)))
+    out))
+
+(defun my/mail-test-pos (string text)
+  "Return the position of TEXT in STRING; fail if it isn't there."
+  (or (string-search text string) (error "%S not found" text)))
+
+(defun my/mail-test-has-face (face string pos)
+  "Non-nil when FACE is, or is in, the face of STRING at POS."
+  (let ((value (get-text-property pos 'face string)))
+    (if (listp value) (memq face value) (eq face value))))
+
+(defmacro my/mail-test-recording-browse (var &rest body)
+  "Run BODY with no network and `browse-url' pushing its URL onto VAR."
+  (declare (indent 1) (debug t))
+  `(my/mail-test-no-network
+     (cl-letf (((symbol-function 'browse-url)
+                (lambda (url &rest _) (push url ,var))))
+       ,@body)))
+
+(ert-deftest my/mail-fontify-styles-like-markdown-view-mode ()
+  "Headings, emphasis, code, lists, quotes are styled; markup is hidden."
+  (cl-letf (((symbol-function 'create-image)
+             (lambda (&rest _) (error "An image was created"))))
+    (my/mail-test-no-network
+      (let ((s (my/mail-fontify-markdown my/mail-test-styled-markdown)))
+        (should (my/mail-test-has-face 'markdown-header-face-1 s
+                                       (my/mail-test-pos s "Weekly Notes")))
+        (should (my/mail-test-has-face 'markdown-bold-face s
+                                       (my/mail-test-pos s "reader")))
+        (should (my/mail-test-has-face 'markdown-italic-face s
+                                       (my/mail-test-pos s "please")))
+        (should (my/mail-test-has-face 'markdown-inline-code-face s
+                                       (my/mail-test-pos s "make test")))
+        (should (my/mail-test-has-face 'markdown-pre-face s
+                                       (my/mail-test-pos s "line one")))
+        (should (my/mail-test-has-face 'markdown-blockquote-face s
+                                       (my/mail-test-pos s "Quoted line.")))
+        (should (get-text-property (my/mail-test-pos s "- First") 'display s))
+        (let ((visible (my/mail-test-visible s)))
+          (should (string-prefix-p "Weekly Notes\n" visible))
+          (should (string-search
+                   "Hello reader, please run make test and Continue reading.\n"
+                   visible))
+          (should (string-search
+                   (concat "Paul Krugman\n\nPaul Krugman\n\nLogo \n\n"
+                           "Bad link Write to Carol https://example.com/bare\n")
+                   visible))
+          (should-not (string-search "cid:" visible))
+          (should-not (string-search "](" visible)))))))
+
+(ert-deftest my/mail-fontify-link-properties ()
+  "A link's text has markdown-mode's link properties, with RET added;
+its markup and URL stay in the text, hidden."
+  (let* ((s (my/mail-fontify-markdown my/mail-test-styled-markdown))
+         (pos (my/mail-test-pos s "Continue reading")))
+    (should (eq (get-text-property pos 'keymap s) my/mail-link-map))
+    (should (eq (keymap-parent my/mail-link-map) markdown-mode-mouse-map))
+    (should (eq (keymap-lookup my/mail-link-map "RET") #'my/mail-follow-link))
+    (should (get-text-property pos 'help-echo s))
+    (should (get-text-property pos 'mouse-face s))
+    (should (eq (get-text-property (my/mail-test-pos s "https://example.com/story")
+                                   'invisible s)
+                'markdown-markup))
+    (should-not (get-text-property pos 'fontified s))))
+
+(ert-deftest my/mail-hidden-url-gets-no-underline ()
+  "notmuch's goto-address finds no URL hidden behind a link's text, so it
+doesn't underline the spaces around the link."
+  (skip-unless (executable-find "pandoc"))
+  (my/mail-test-no-network
+    (my/mail-test-with-notmuch
+        (list (my/mail-test-html-message
+               "u@example.com"
+               "<p>and <a href=\"https://e.com/x\">including Teddy</a> - do</p>\n"))
+      (my/mail-test-show-text "u@example.com")
+      (goto-char (point-min))
+      (search-forward "including Teddy")
+      (notmuch-show-buttonise-links (line-beginning-position)
+                                    (line-end-position))
+      (should-not (seq-some (lambda (ov) (overlay-get ov 'goto-address))
+                            (overlays-in (line-beginning-position)
+                                         (line-end-position)))))))
+
+(ert-deftest my/mail-linked-image-label ()
+  "A linked image becomes a link labelled alt, else title, else image,
+even when the label has ] ) or \" in it."
+  (skip-unless (executable-find "pandoc"))
+  (dolist (case '(("<img src=\"cid:x\" alt=\"Alt\" title=\"T\">" "[Alt]")
+                  ("<img src=\"cid:x\" title=\"Paul Krugman\">" "[Paul Krugman]")
+                  ("<img src=\"https://e.example/i.png\">" "[image]")
+                  ("<img src=\"cid:x\" alt=\"a ] b ) c &quot;d&quot;\">"
+                   "[a \\] b ) c \"d\"]")))
+    (should (equal (my/mail-html-to-markdown
+                    (concat "<p><a href=\"https://e.example/a\">" (car case)
+                            "</a></p>"))
+                   (concat (cadr case) "(https://e.example/a)\n")))))
+
+(ert-deftest my/mail-follow-link-only-safe-schemes ()
+  "RET opens http and https links in the browser; anything else
+(mailto:, javascript:, a relative link) is an error, never a local file."
+  (let ((opened nil))
+    (my/mail-test-recording-browse opened
+      (cl-letf (((symbol-function 'find-file)
+                 (lambda (&rest _) (error "A file was opened"))))
+        (with-temp-buffer
+          (insert (my/mail-fontify-markdown
+                   (concat my/mail-test-styled-markdown
+                           "\n[Run me](Downloads/setup.command)\n")))
+          (add-to-invisibility-spec 'markdown-markup)
+          (goto-char (point-min))
+          (search-forward "Continue reading")
+          (goto-char (match-beginning 0))
+          (should (eq (key-binding (kbd "RET")) #'my/mail-follow-link))
+          (call-interactively (key-binding (kbd "RET")))
+          (should (equal opened '("https://example.com/story?a=1#x")))
+          (setq opened nil)
+          (dolist (text '("Write to Carol" "Bad link" "Run me"))
+            (goto-char (point-min))
+            (search-forward text)
+            (goto-char (match-beginning 0))
+            (should (string-search "only http and https"
+                                   (cadr (should-error (my/mail-follow-link)
+                                                       :type 'user-error)))))
+          (should-not opened))))))
+
+(ert-deftest my/mail-styled-reply-in-thread ()
+  "In a thread, an indented HTML reply is styled; RET on a link opens it
+and doesn't toggle the message; a bare URL keeps notmuch's button."
+  (skip-unless (executable-find "pandoc"))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain"))
+        (case-fold-search nil)
+        (opened nil))
+    (my/mail-test-recording-browse opened
+      (my/mail-test-with-notmuch
+          (list (my/mail-test-message :message-id "styled-parent@example.com"
+                                      :subject "Weekly notes"
+                                      :body "Parent.\n")
+                (my/mail-test-eml "markdown-styled-reply.eml"))
+        (my/mail-test-show-text "styled-reply@example.com")
+        (jit-lock-fontify-now)
+        (visual-line-mode 1)
+        (goto-char (point-min))
+        (search-forward "Weekly Notes")
+        (let ((heading (match-beginning 0)))
+          (should (eq (get-text-property heading 'face) 'markdown-header-face-1))
+          ;; The reply is indented by its depth, before the hidden "# ".
+          (beginning-of-line)
+          (should (looking-at " +# Weekly Notes"))
+          (should (equal (get-text-property (- heading 2) 'display) "")))
+        (search-forward "Continue reading")
+        (goto-char (match-beginning 0))
+        (should (eq (key-binding (kbd "RET")) #'my/mail-follow-link))
+        (call-interactively (key-binding (kbd "RET")))
+        (should (equal opened '("https://example.com/story?a=1#x")))
+        (should-not (invisible-p (point)))
+        ;; With --wrap=none the paragraph is one line; visual-line-mode wraps it.
+        (should (looking-back "Hello \\*\\*reader\\*\\*, .*" (line-beginning-position)))
+        (should (invisible-p (- (point) (length "**, *please* run `make test` and ["))))
+        (search-forward "- First item")
+        (should (get-text-property (match-beginning 0) 'display))
+        (search-forward "line one")
+        (should (memq 'markdown-pre-face
+                      (ensure-list (get-text-property (match-beginning 0) 'face))))
+        (search-forward "https://example.com/bare")
+        (goto-char (match-beginning 0))
+        (should (eq (key-binding (kbd "RET")) #'goto-address-at-point))))))
+
+(ert-deftest my/mail-styled-quote-still-folds ()
+  "Styled quote lines still fold behind notmuch's citation button."
+  (skip-unless (executable-find "pandoc"))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain")))
+    (my/mail-test-no-network
+      (my/mail-test-with-notmuch (list (my/mail-test-eml
+                                        "gmail-quoted-reply.eml"))
+        (my/mail-test-show-only)
+        (goto-char (point-min))
+        (search-forward "Line one of the quote.")
+        (should (memq 'markdown-blockquote-face
+                      (ensure-list (get-text-property (match-beginning 0) 'face))))
+        (should-not (invisible-p (match-beginning 0)))
+        (search-forward "more citation lines")
+        (search-forward "> Line four.")
+        (should (invisible-p (match-beginning 0)))))))
 
 ;;; mail-test.el ends here
