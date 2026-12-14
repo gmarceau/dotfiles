@@ -102,7 +102,9 @@ or warns (for example about input that isn't valid UTF-8)."
            ;; pandoc writes nothing to stderr when it succeeds.
            (status (call-process-region
                     (point-min) (point-max) "pandoc" t t nil
-                    "--sandbox" "--fail-if-warnings" "--from=html"
+                    ;; html+raw_html: an <iframe> stays raw HTML (dropped
+                    ;; by the writer) instead of pandoc fetching its src.
+                    "--sandbox" "--fail-if-warnings" "--from=html+raw_html"
                     (concat "--to=" my/mail-pandoc-format)
                     "--wrap=none"
                     (concat "--lua-filter=" my/mail-pandoc-filter))))
@@ -137,16 +139,43 @@ unknown charset is an error."
     (mm-with-part handle
       (decode-coding-string (buffer-string) coding))))
 
+(declare-function notmuch-wash-excerpt-citations "notmuch-wash")
+
 (defun my/mail-render-html-part (handle)
   "Insert the HTML part HANDLE at point as Markdown.
 This is the `mm-text-html-renderer' of notmuch-show buffers.  If pandoc
-fails, notmuch shows the error in place of the part."
-  (mm-insert-inline handle (my/mail-html-to-markdown
-                            (my/mail-html-part-string handle))))
+fails, notmuch shows the error in place of the part.
+Quoted text (Markdown `>' lines, as pandoc writes an HTML blockquote,
+Gmail's quoted replies included) is folded like a plain-text citation,
+and a short signature after `-- ' too: notmuch's own citation regexp
+does it, so any Markdown blockquote in the mail is folded as well."
+  (let ((beg (point)))
+    (mm-insert-inline handle (my/mail-html-to-markdown
+                              (my/mail-html-part-string handle)))
+    (save-restriction
+      (narrow-to-region beg (point))
+      (notmuch-wash-excerpt-citations nil nil))))
+
+(declare-function notmuch-show-mime-type "notmuch-show")
+(declare-function notmuch-match-content-type "notmuch-lib")
+(defvar notmuch-show-insert-header-p-function)
+
+(defun my/mail-part-button-p (part _hide)
+  "Non-nil when PART gets a part button: only attachments do.
+An attachment is a part with a file name, or one that is neither text/*
+nor multipart/*.  This is `notmuch-show-insert-header-p-function' in
+notmuch-show buffers.  A part notmuch hides and gives no button (the
+alternative not chosen) isn't inserted at all."
+  (let ((type (notmuch-show-mime-type part)))
+    (or (plist-get part :filename)
+        (not (or (notmuch-match-content-type type "text/*")
+                 (notmuch-match-content-type type "multipart/*"))))))
 
 (defun my/mail-show-setup ()
-  "Show this notmuch-show buffer's HTML parts as Markdown."
-  (setq-local mm-text-html-renderer #'my/mail-render-html-part))
+  "Show this notmuch-show buffer's HTML parts as Markdown.
+Part buttons only for attachments (see `my/mail-part-button-p')."
+  (setq-local mm-text-html-renderer #'my/mail-render-html-part)
+  (setq-local notmuch-show-insert-header-p-function #'my/mail-part-button-p))
 
 (add-hook 'notmuch-show-mode-hook #'my/mail-show-setup)
 

@@ -371,10 +371,15 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
   mm, which calls it. The global value is untouched, so Gnus and eww
   render HTML as before. Nothing to set in `custom.el`; don't set
   `mm-text-html-renderer` globally.
+- pandoc reads with `--from=html+raw_html` so an `<iframe>` (usually a
+  tracking frame) stays raw HTML and is dropped; plain `html` makes
+  pandoc fetch the iframe's `src` to inline it.
 - pandoc runs with `--sandbox`, the HTML on stdin, and a small Lua filter
   (`mail-pandoc-minimal.lua`): tables are flattened, raw HTML is dropped.
   Links and images stay normal Markdown, `[text](https://…)` and
-  `![alt](https://…)`; images are never fetched.
+  `![alt](https://…)`; images are never fetched. A link whose text is
+  its own address shows as the bare address (no `<…>`); notmuch makes
+  it clickable.
 - A message with both a plain and an HTML part still shows the plain part
   (notmuch's `notmuch-multipart/alternative-discouraged`, left alone);
   its HTML part isn't converted when the thread opens.
@@ -397,7 +402,39 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 
 ### html2text converter (B4)
 
-### Plain or HTML, fallback, off switch, quote folding (B5)
+### Always the HTML, no alternative buttons, quote folding (B5)
+
+- **A message with both a plain and an HTML part shows only the HTML**
+  (as Markdown), never the plain text, whatever the plain part looks
+  like. That is notmuch's `notmuch-multipart/alternative-discouraged`
+  set to `("text/plain")` in `custom.el`; a `multipart/related` (HTML
+  plus inline images) is chosen over the plain part too. Plain-only mail
+  shows its text as before.
+- **Part buttons only for attachments.** No `[ multipart/alternative ]`,
+  `[ text/plain ]` or `[ text/html ]` buttons: in notmuch-show buffers,
+  `mail.el` sets `notmuch-show-insert-header-p-function` buffer-locally
+  to `my/mail-part-button-p`, which gives a button only to parts with a
+  file name or whose type is neither `text/*` nor `multipart/*` (PDFs,
+  images, `.txt` attachments...). The unchosen alternative has no button,
+  so notmuch doesn't insert it at all. That variable is a `defvar`, not a
+  Customize option, so it isn't in `custom.el`; reply buffers keep
+  notmuch's own rule.
+- **Quoted text folds.** After inserting the Markdown, `mail.el` runs
+  notmuch's `notmuch-wash-excerpt-citations` over it (not the whole
+  text/plain hook, which would re-wrap the Markdown). pandoc writes
+  Gmail's quoted reply (`<blockquote class="gmail_quote">`) as `>`
+  lines, so it folds like a plain-text citation: the first and last 3
+  lines show, the middle is behind a `[ N more citation lines ]` button.
+  Any other Markdown blockquote in the mail folds the same way, and a
+  short signature after a `--` line folds too.
+- `custom.el` (for B11):
+
+  ```elisp
+  '(notmuch-multipart/alternative-discouraged '("text/plain"))
+  ```
+
+- Tests: the B5 section of `test/mail/mail-test.el`, with fixtures in
+  `test/mail/eml/`.
 
 ### Markdown fontification and safe links (B6)
 

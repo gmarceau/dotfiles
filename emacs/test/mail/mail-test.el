@@ -19,6 +19,7 @@
 (declare-function notmuch-show-handlers-for "notmuch-show")
 (defvar mm-text-html-renderer)
 (defvar notmuch-multipart/alternative-discouraged)
+(defvar notmuch-show-insert-header-p-function)
 
 ;;;; Helpers
 
@@ -43,10 +44,21 @@
   (notmuch-show (my/mail-test-thread-of id))
   (buffer-substring-no-properties (point-min) (point-max)))
 
-(defun my/mail-test-html-body (text)
-  "Return the part of TEXT after its \"[ text/html ]\" part button."
-  (substring text (+ (string-search "[ text/html ]" text)
-                     (length "[ text/html ]"))))
+(defun my/mail-test-body (text)
+  "Return the part of TEXT after the message headers (its first blank line)."
+  (substring text (+ (string-search "\n\n" text) 2)))
+
+(defun my/mail-test-show-only ()
+  "Open the only thread in the current sandbox; return the text after
+its headers."
+  (require 'notmuch)
+  (notmuch-show (string-trim (my/mail-test-notmuch "search" "--output=threads"
+                                                   "*")))
+  (my/mail-test-body (buffer-substring-no-properties (point-min) (point-max))))
+
+(defun my/mail-test-eml (name)
+  "Return the fixture eml/NAME as a message for `my/mail-test-with-notmuch'."
+  (cons 'file (expand-file-name (concat "eml/" name) my/mail-test-directory)))
 
 (defconst my/mail-test-newsletter-html
   (concat
@@ -114,7 +126,7 @@ If this fails, notmuch.el changed how it shows HTML: mail.el's
     (my/mail-test-with-notmuch
         (list (my/mail-test-html-message "news@example.com"
                                          my/mail-test-newsletter-html))
-      (let ((text (my/mail-test-html-body
+      (let ((text (my/mail-test-body
                    (my/mail-test-show-text "news@example.com"))))
         (should (string-search "# Weekly News" text))
         (should (string-search "Hello **reader**, see [our site](https://example.com/a) and [another](https://example.com/b)."
@@ -212,8 +224,30 @@ and its HTML part is not converted when the thread opens."
                           "https://example.com/x</a><br></div>"
                           "<div><br></div>-- <br><div>Name</div>"
                           "<div>One<br>Two</div></div>"))
-                 (concat "First line.\n\n<https://example.com/x>\n\n--\n\n"
+                 (concat "First line.\n\nhttps://example.com/x\n\n--\n\n"
                          "Name\n\nOne  \nTwo\n"))))
+
+(ert-deftest my/mail-link-to-itself-is-bare ()
+  "A link whose text is its own address shows as the bare address,
+unescaped; other links stay [text](URL)."
+  (skip-unless (executable-find "pandoc"))
+  (should (equal (my/mail-html-to-markdown
+                  (concat "<p><a href=\"https://example.com/x_y?a=1&amp;b=2\">"
+                          "https://example.com/x_y?a=1&amp;b=2</a> "
+                          "<a href=\"mailto:a@example.com\">a@example.com</a> "
+                          "<a href=\"https://example.com\">site</a></p>"))
+                 (concat "https://example.com/x_y?a=1&b=2 a@example.com "
+                         "[site](https://example.com)\n"))))
+
+(ert-deftest my/mail-iframe-is-dropped-not-fetched ()
+  "An <iframe> (a tracking frame) is dropped: pandoc doesn't try to fetch
+it, so there is no warning and no error."
+  (skip-unless (executable-find "pandoc"))
+  (should (equal (my/mail-html-to-markdown
+                  (concat "<p>Before</p>"
+                          "<iframe src=\"http://example.com/st?x=1\"></iframe>"
+                          "<p>After</p>"))
+                 "Before\n\nAfter\n")))
 
 (ert-deftest my/mail-pandoc-warning-signals ()
   "Input pandoc warns about (bytes that aren't UTF-8) is an error with
@@ -251,5 +285,104 @@ pandoc's message, not a guess."
     (search-forward "(result ")
     (goto-char (match-beginning 0))
     (should (equal (read (current-buffer)) '(result nil nil nil)))))
+
+;;;; Always the HTML, no alternative buttons, quote folding (B5)
+
+;; notmuch-multipart/alternative-discouraged is the user's Customize
+;; value (custom.el, B11); the tests let-bind it.
+
+(defun my/mail-test-stub-markdown (html)
+  "Stand-in converter: mark HTML as converted."
+  (concat "Converted: " html))
+
+(ert-deftest my/mail-alternative-shows-only-the-html ()
+  "A plain+HTML message shows the HTML, no plain text, no part buttons."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain")))
+    (cl-letf (((symbol-function 'my/mail-html-to-markdown)
+               #'my/mail-test-stub-markdown))
+      (my/mail-test-no-network
+        (my/mail-test-with-notmuch (list (my/mail-test-eml
+                                          "alternative-plain-html.eml"))
+          (should (equal (my/mail-test-show-only)
+                         "Converted: <p>HTML <b>version</b>.</p>\n")))))))
+
+(ert-deftest my/mail-plain-only-shows-the-text ()
+  "A plain-only message shows its text, without a button."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain")))
+    (my/mail-test-no-network
+      (my/mail-test-with-notmuch (list (my/mail-test-eml "plain-only.eml"))
+        (should (equal (my/mail-test-show-only)
+                       "Only a plain part here.\n"))))))
+
+(ert-deftest my/mail-html-only-has-no-button ()
+  "An HTML-only message shows its Markdown, without a button."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain")))
+    (cl-letf (((symbol-function 'my/mail-html-to-markdown)
+               (lambda (_html) "Converted HTML\n")))
+      (my/mail-test-no-network
+        (my/mail-test-with-notmuch (list (my/mail-test-eml
+                                          "html-windows-1252-qp.eml"))
+          (should (equal (my/mail-test-show-only)
+                         "Converted HTML\n")))))))
+
+(ert-deftest my/mail-alternative-with-related-shows-the-html ()
+  "multipart/related (HTML + inline image) is chosen over text/plain.
+The image keeps its hidden button and is never shown."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain")))
+    (cl-letf (((symbol-function 'my/mail-html-to-markdown)
+               (lambda (_html) "Converted HTML\n")))
+      (my/mail-test-no-network
+        (my/mail-test-with-notmuch (list (my/mail-test-eml
+                                          "alternative-related.eml"))
+          (should (equal (my/mail-test-show-only)
+                         "Converted HTML\n[ image/png (hidden) ]\n")))))))
+
+(ert-deftest my/mail-attachments-keep-their-buttons ()
+  "Attachments keep a button, a text/plain one too; the alternative has none."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain")))
+    (cl-letf (((symbol-function 'my/mail-html-to-markdown)
+               (lambda (_html) "Converted HTML\n")))
+      (my/mail-test-no-network
+        (my/mail-test-with-notmuch (list (my/mail-test-eml "attachment.eml"))
+          (should (equal (my/mail-test-show-only)
+                         (concat "Converted HTML\n"
+                                 "[ report.pdf: application/pdf ]\n"
+                                 "[ notes.txt: text/plain ]\n"
+                                 "Some notes.\n"))))))))
+
+(ert-deftest my/mail-gmail-quote-is-folded ()
+  "Gmail's quoted reply comes out of pandoc as > lines and is folded:
+the first lines show, the middle is hidden behind a citation button."
+  (skip-unless (executable-find "pandoc"))
+  (let ((notmuch-multipart/alternative-discouraged '("text/plain")))
+    (my/mail-test-no-network
+      (my/mail-test-with-notmuch (list (my/mail-test-eml
+                                        "gmail-quoted-reply.eml"))
+        (let ((text (my/mail-test-show-only)))
+          (should (string-prefix-p "Sounds good, see you then.\n" text))
+          (should-not (string-search "> Line one of the quote.\n> Line two."
+                                     text))
+          (should (string-search "more citation lines" text))
+          (goto-char (point-min))
+          (search-forward "> Line one of the quote.")
+          (should-not (invisible-p (match-beginning 0)))
+          (search-forward "> Line four.")
+          (should (invisible-p (match-beginning 0)))
+          (search-forward "> Line eight.")
+          (should-not (invisible-p (match-beginning 0))))))))
+
+(ert-deftest my/mail-part-button-rule-is-buffer-local ()
+  "The button rule is set only in notmuch-show buffers."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-test-with-notmuch (list (my/mail-test-eml "plain-only.eml"))
+    (my/mail-test-show-only)
+    (should (eq notmuch-show-insert-header-p-function #'my/mail-part-button-p))
+    (should (eq (default-value 'notmuch-show-insert-header-p-function)
+                'notmuch-show-insert-header-p))))
 
 ;;; mail-test.el ends here

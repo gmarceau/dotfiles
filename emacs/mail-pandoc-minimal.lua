@@ -61,7 +61,17 @@ local function trim_breaks(block)
   return block
 end
 
+-- A link whose text is its own address is written as the bare address,
+-- not pandoc's <URL>.  Raw Markdown, so the writer doesn't escape it.
+-- notmuch makes bare URLs and mail addresses clickable.
+local function bare_link(link)
+  local text = pandoc.utils.stringify(link.content)
+  if text == link.target or 'mailto:' .. text == link.target then
+    return pandoc.RawInline('markdown', text)
+  end
+end
+
 function Pandoc(doc)
   return doc:walk{Table = unwrap_table}
-            :walk{Para = trim_breaks, Plain = trim_breaks}
+            :walk{Para = trim_breaks, Plain = trim_breaks, Link = bare_link}
 end
