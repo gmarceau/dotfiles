@@ -48,6 +48,37 @@
           "modelName": "deepseek-v4.1-flash:fast"
         }
       }
+    },
+    "openrouter": {
+      "api": "openai-chat",
+      "url": "https://openrouter.ai/api/v1",
+      "key": "${file:~/.config/eca/openrouter.key}",
+      "models": {
+        "qwen/qwen4-35b-a3b": {
+          "extraPayload": {
+            "provider": {
+              "order": ["makora"],
+              "allow_fallbacks": false
+            }
+          }
+        },
+        "z-ai/glm-5.3": {
+          "extraPayload": {
+            "provider": {
+              "order": ["wafer"],
+              "allow_fallbacks": false
+            }
+          }
+        },
+        "z-ai/glm-5.3-flash": {
+          "extraPayload": {
+            "provider": {
+              "order": ["wafer"],
+              "allow_fallbacks": false
+            }
+          }
+        }
+      }
     }
   },
   "defaultModel": "inco/glm-5.3-flash:fast",
