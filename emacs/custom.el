@@ -51,7 +51,13 @@
    '("--no-pager" "--literal-pathspecs" "-c" "core.preloadindex=true" "-c"
      "log.showSignature=false" "-c" "status.showUntrackedFiles=no") nil nil "Faster status in big repos: preload the index, skip signature checks and untracked files.")
  '(magit-section-initial-visibility-alist '((stashes . hide)))
+ '(mail-user-agent 'notmuch-user-agent)
  '(make-backup-files nil)
+ '(message-confirm-send t)
+ '(message-send-mail-function 'message-send-mail-with-sendmail)
+ '(message-sendmail-extra-arguments '("send" "--quiet" "-t" "-C" "/opt/mail/gmarceau.gmail"))
+ '(notmuch-fcc-dirs nil)
+ '(notmuch-mua-send-hook '(notmuch-mua-attachment-check))
  '(notmuch-multipart/alternative-discouraged '("text/plain") nil nil "Show the HTML part of a message with both, never the plain part.")
  '(notmuch-saved-searches
    '((:name "inbox" :query "tag:inbox" :key "i")
@@ -72,6 +78,7 @@
  '(safe-local-variable-values
    '((text-scale-mode-amount . 2) (text-scale-mode-amount . 3)))
  '(scroll-conservatively 101 nil nil "Scroll a line at a time.  Leave scroll-margin at 0: a margin fights pixel-scroll-precision-mode and snaps the window back during slow scrolls.")
+ '(sendmail-program "gmi")
  '(server-mode t)
  '(split-width-threshold 260 nil nil "Split side by side only on very wide frames.")
  '(tags-add-tables nil)

@@ -37,6 +37,34 @@
 ;; config loads first.
 (defvar personal-map (make-sparse-keymap))
 
+;;;; Loading
+
+(defun my/mail-test-use-markdown-mode ()
+  "Put markdown-mode, from the user's ELPA directory, on `load-path'.
+emacs -Q doesn't.  Signal an error if it isn't installed."
+  (push (or (car (file-expand-wildcards
+                  (expand-file-name "~/.emacs.d/elpa/markdown-mode-*")))
+            (error "markdown-mode is not installed in ~/.emacs.d/elpa"))
+        load-path))
+
+;;;; No network
+
+(defmacro my/mail-test-no-network (&rest body)
+  "Run BODY with every way to reach the network or a browser signalling.
+If BODY starts with :keep-browse-url, `browse-url' stays real (for tests
+of mailto links, which set the web browser to a recorder)."
+  (declare (indent 0) (debug t))
+  (let ((functions '(url-retrieve url-retrieve-synchronously
+                     url-queue-retrieve)))
+    (if (eq (car body) :keep-browse-url)
+        (pop body)
+      (push 'browse-url functions))
+    `(cl-letf ,(mapcar (lambda (f)
+                         `((symbol-function ',f)
+                           (lambda (&rest _) (error "Network call: %s" ',f))))
+                       functions)
+       ,@body)))
+
 ;;;; Messages
 
 (defvar my/mail-test-message-counter 0

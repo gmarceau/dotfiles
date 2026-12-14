@@ -53,7 +53,9 @@ or set `my/mail-notmuch-lisp-directory'"
 ;; README.md, "Saved searches and thread reading").  The saved searches
 ;; (inbox and the five Gmail tabs) are `notmuch-saved-searches' in
 ;; custom.el.  This file adds one key: C-c m m opens the notmuch hello
-;; screen.  It does not change `C-x m' (compose) or the keys of notmuch.
+;; screen.  It does not change the keys of notmuch.  `C-x m' composes
+;; with notmuch because custom.el sets `mail-user-agent' (see "Sending
+;; mail" below).
 (defvar personal-map)                   ; from editing.el, loaded first
 (declare-function notmuch "notmuch")
 (keymap-set personal-map "m m" #'notmuch)
@@ -179,20 +181,29 @@ any other Markdown blockquote in the mail."
 (declare-function markdown-view-mode "markdown-mode")
 (declare-function markdown-link-url "markdown-mode")
 
+(defconst my/mail-link-prefixes '("http://" "https://" "mailto:")
+  "URL prefixes that `my/mail-follow-link' opens.")
+
 (defun my/mail-follow-link (&optional event)
-  "Open the Markdown link at point, or at the mouse EVENT, in the browser.
-Open only http and https links.  A link in a mail is untrusted.  The
-command of markdown-mode would open a relative link or a mailto address
-as a local file (and `markdown-follow-link-functions' can give it to
-macOS open).  mailto links do not open until Emacs can write mail."
+  "Open the Markdown link at point, or at the mouse EVENT, with `browse-url'.
+Open only URLs that start with one of `my/mail-link-prefixes'.  A link
+in a mail is untrusted.  The command of markdown-mode would open a
+relative link or a mailto address as a local file (and
+`markdown-follow-link-functions' can give it to macOS open).
+`browse-url' opens http and https in the web browser, and mailto in a
+new message of `mail-user-agent' (the notmuch composer); nothing is
+sent until you send it."
   (interactive (list last-nonmenu-event))
   (when (mouse-event-p event)
     (posn-set-point (event-start event)))
   (let ((url (markdown-link-url))
         (case-fold-search t))
-    (unless (and url (string-match-p "\\`https?://" url))
-      (user-error "Not opening %s: only http and https links open"
-                  (or url "this link")))
+    (unless (and url (string-match-p
+                      (concat "\\`" (regexp-opt my/mail-link-prefixes))
+                      url))
+      (user-error "Not opening %s: only %s links open"
+                  (or url "this link")
+                  (string-join my/mail-link-prefixes ", ")))
     (browse-url url)))
 
 (defvar my/mail-link-map
@@ -232,9 +243,9 @@ RET to `notmuch-show-toggle-message'.  Emacs checks a `keymap' text
 property before the keymap of the mode.  If the property does not bind a
 key, Emacs continues to the keymap of the mode.  So RET on a link folds
 the message and does not follow the link.
-`my/mail-link-map' opens only http and https links, and binds RET and
-mouse-2.  Both bindings take priority over notmuch.  The loop replaces
-the keymap in each run of the `keymap' property."
+`my/mail-link-map' opens only the URLs of `my/mail-link-prefixes', and
+binds RET and mouse-2.  Both bindings take priority over notmuch.  The
+loop replaces the keymap in each run of the `keymap' property."
   (let ((pos 0))
     (while (setq pos (text-property-any pos (length text) 'keymap
                                         markdown-mode-mouse-map text))
@@ -305,6 +316,24 @@ attachments get part buttons (see `my/mail-part-button-p')."
   (setq-local notmuch-show-insert-header-p-function #'my/mail-part-button-p))
 
 (add-hook 'notmuch-show-mode-hook #'my/mail-show-setup)
+
+;;; Sending mail
+
+;; Mail goes out through lieer (`gmi send'), set up by Customize options
+;; in custom.el (see README.md, "Sending mail").  The composer does not
+;; wrap lines: each paragraph goes out as one line, and Gmail wraps it
+;; when it shows it.
+
+(declare-function olivetti-mode "olivetti")
+
+(defun my/mail-compose-setup ()
+  "Turn off hard wrapping in this message buffer; wrap on screen instead.
+Also center the text in a narrow column with `olivetti-mode'."
+  (auto-fill-mode -1)
+  (visual-line-mode 1)
+  (olivetti-mode 1))
+
+(add-hook 'message-mode-hook #'my/mail-compose-setup)
 
 ;; The fixture extractor (mail-scrub.el) loads the first time you run one
 ;; of its commands.

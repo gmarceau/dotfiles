@@ -14,12 +14,7 @@
                                                    byte-compile-current-file
                                                    buffer-file-name))))
   (load (expand-file-name "mail" my/mail-test-emacs-directory) nil t)
-  ;; markdown-mode (B6) comes from the user's ELPA directory; emacs -Q
-  ;; doesn't put it on load-path.
-  (push (or (car (file-expand-wildcards
-                  (expand-file-name "~/.emacs.d/elpa/markdown-mode-*")))
-            (error "markdown-mode is not installed in ~/.emacs.d/elpa"))
-        load-path))
+  (my/mail-test-use-markdown-mode))
 
 (declare-function notmuch-show "notmuch-show")
 (declare-function notmuch-show-handlers-for "notmuch-show")
@@ -28,16 +23,6 @@
 (defvar notmuch-show-insert-header-p-function)
 
 ;;;; Helpers
-
-(defmacro my/mail-test-no-network (&rest body)
-  "Run BODY with every way to reach the network or a browser signalling."
-  (declare (indent 0) (debug t))
-  `(cl-letf ,(mapcar (lambda (f)
-                       `((symbol-function ',f)
-                         (lambda (&rest _) (error "Network call: %s" ',f))))
-                     '(url-retrieve url-retrieve-synchronously
-                       url-queue-retrieve browse-url))
-     ,@body))
 
 (defun my/mail-test-thread-of (id)
   "Return the thread id of the message ID in the current sandbox."
@@ -518,8 +503,8 @@ even when the label has ] ) or \" in it."
                    (concat (cadr case) "(https://e.example/a)\n")))))
 
 (ert-deftest my/mail-follow-link-only-safe-schemes ()
-  "RET opens http and https links in the browser; anything else
-(mailto:, javascript:, a relative link) is an error, never a local file."
+  "RET opens http, https and mailto links through `browse-url'; anything
+else (javascript:, a relative link) is an error, never a local file."
   (let ((opened nil))
     (my/mail-test-recording-browse opened
       (cl-letf (((symbol-function 'find-file)
@@ -527,7 +512,8 @@ even when the label has ] ) or \" in it."
         (with-temp-buffer
           (insert (my/mail-fontify-markdown
                    (concat my/mail-test-styled-markdown
-                           "\n[Run me](Downloads/setup.command)\n")))
+                           "\n[Run me](Downloads/setup.command)\n"
+                           "\n[No slashes](http:/Applications/Calculator.app)\n")))
           (add-to-invisibility-spec 'markdown-markup)
           (goto-char (point-min))
           (search-forward "Continue reading")
@@ -536,11 +522,17 @@ even when the label has ] ) or \" in it."
           (call-interactively (key-binding (kbd "RET")))
           (should (equal opened '("https://example.com/story?a=1#x")))
           (setq opened nil)
-          (dolist (text '("Write to Carol" "Bad link" "Run me"))
+          (goto-char (point-min))
+          (search-forward "Write to Carol")
+          (goto-char (match-beginning 0))
+          (call-interactively (key-binding (kbd "RET")))
+          (should (equal opened '("mailto:carol@example.com")))
+          (setq opened nil)
+          (dolist (text '("Bad link" "Run me" "No slashes"))
             (goto-char (point-min))
             (search-forward text)
             (goto-char (match-beginning 0))
-            (should (string-search "only http and https"
+            (should (string-search "Not opening"
                                    (cadr (should-error (my/mail-follow-link)
                                                        :type 'user-error)))))
           (should-not opened))))))

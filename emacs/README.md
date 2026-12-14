@@ -472,9 +472,10 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
   keymap and help-echo of markdown-mode). `RET`, mouse-1 or mouse-2 open the
   URL in the browser, and `RET` on a link does not toggle the message. They
   go through `my/mail-follow-link`, not through the command of
-  markdown-mode. Only `http` and `https` links open. Anything else
-  (`mailto:`, `javascript:`, `cid:`, a relative link) is an error. `mailto`
-  waits for writing mail from Emacs (bead `dotfiles-9r9`). markdown-mode
+  markdown-mode. Only `http`, `https` and `mailto` links open. A `mailto`
+  link opens a new message in the notmuch composer (see "Sending mail").
+  Anything else (`javascript:`, `cid:`, a relative link) is an error.
+  markdown-mode
   would open a relative link or a mailto address as a local file, and
   `markdown-follow-link-functions` (`gm/markdown-open-externally`) could
   hand it to macOS `open`. A link in mail is untrusted. A bare URL keeps the
@@ -492,9 +493,9 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 
 ### Saved searches and thread reading (B7)
 
-- **`C-c m m`** opens the notmuch hello screen (`notmuch`). `C-x m`
-  (compose) and the own keys of notmuch stay stock, except `SPC` in a thread
-  (below).
+- **`C-c m m`** opens the notmuch hello screen (`notmuch`). The own keys
+  of notmuch stay stock, except `SPC` in a thread (below). `C-x m` composes
+  with notmuch (see "Sending mail").
 - The hello screen lists six saved searches with their message counts:
   inbox and the five Gmail tabs, each limited to the inbox. A search with no
   messages is hidden (the notmuch default,
@@ -565,6 +566,77 @@ content in it (`mail-scrub.el`):
 - Tests: `emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-scrub-test.el -f ert-run-tests-batch-and-exit`
 - `mail.el` autoloads the three commands from `mail-scrub.el`, which
   loads the first time you run one. No Customize values are needed.
+
+### Sending mail
+
+How it works:
+
+1. Every way to write mail opens the notmuch composer: `r` and `R` in a
+   thread, `m` on the hello screen, `C-x m`, a click on an address in a
+   thread, and a `mailto:` link in an HTML mail.
+2. `C-c C-c` first checks the attachments (if the text mentions an
+   attachment and there is none, notmuch asks), then asks "Send message?".
+3. message.el pipes the message to `gmi send --quiet -t -C
+   /opt/mail/gmarceau.gmail` (lieer), which sends it through the Gmail API.
+4. Gmail keeps the Sent copy. Emacs writes no local copy (no `Fcc`), and the
+   copy arrives in notmuch with the next `gmi pull`.
+5. If gmi fails or prints anything, the send stops with gmi's error and the
+   message stays open. There is no fallback (the local `sendmail` never
+   reaches Gmail). gmi can print a warning on a send that worked, so look
+   in Gmail's Sent before you send again.
+
+**Settings.** Customize options in `custom.el`: `mail-user-agent`
+(`notmuch-user-agent`), `message-confirm-send` (`t`),
+`message-send-mail-function` (`message-send-mail-with-sendmail`),
+`message-sendmail-extra-arguments`, `notmuch-fcc-dirs` (`nil`),
+`notmuch-mua-send-hook` (`notmuch-mua-attachment-check`) and
+`sendmail-program` (`"gmi"`, found on `exec-path`). `--quiet` matters: any
+output from gmi makes Emacs report a failure, and you might send twice.
+
+- **Drafts stay local.** `C-x C-s` (or `C-c C-p` to postpone) saves a draft in
+  `/opt/mail/drafts`, outside the lieer repository. lieer never uploads
+  messages to Gmail, and its draft and sent labels only sync from Gmail
+  down. So a draft saved in Emacs is not in Gmail or on the phone.
+- **One line per paragraph.** `my/mail-compose-setup` (in `mail.el`, on
+  `message-mode-hook`) turns auto-fill off and `visual-line-mode` and
+  `olivetti-mode` on, so a paragraph wraps on screen in a centered column but
+  goes out as one line, and Gmail wraps it when it shows it. No
+  `format=flowed`. The hook also runs in other message-mode
+  buffers (for example Gnus), which then do not hard-wrap either.
+- **Quoting is stock notmuch** (`message-cite-original`). A plain message is
+  quoted line by line. For an HTML-only message, notmuch renders the HTML
+  with shr (the Markdown renderer of the thread view does not apply), and the
+  quote is readable text: headings and paragraphs, no markup, no script. A
+  link keeps its text but loses its URL, an image shows as its alt text, and
+  shr fills each paragraph to the window width, so long paragraphs are
+  quoted hard-wrapped.
+- **mailto.** `RET` or a click on a `mailto:` link calls `browse-url`, which
+  opens `browse-url-mail` with `mail-user-agent`. The link fills To, Subject,
+  the body and any other header (Cc, Bcc...). Nothing is sent until you send.
+  `?attach=PATH` becomes a plain `Attach:` header and attaches nothing.
+  Known risk, kept on purpose (Gmail flags hostile links first): an MML tag
+  in `?body=`, such as `<#part filename="/some/file"
+  disposition=attachment><#/part>`, attaches that local file when you send.
+  It shows in the compose buffer before you send. No off-the-shelf filter
+  exists, so look at the buffer. `?fcc=FOLDER` adds an `Fcc:` header:
+  notmuch then files a copy with `notmuch insert --folder=FOLDER` in the
+  notmuch database (and asks what to do if that fails). It never runs a
+  command: notmuch replaces the Fcc of message.el, whose `Fcc: |command`
+  pipes the message to a shell.
+- Tests: `emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-send-test.el -f ert-run-tests-batch-and-exit`.
+  They use a stub `sendmail-program` and a temporary Maildir and never send.
+
+**Your check** (with real mail, by hand):
+
+1. Restart Emacs, or `M-x load-file` `mail.el` and then `custom.el`
+   (`C-x m` must give the notmuch composer).
+2. On the hello screen (`C-c m m`), press `m` and write to yourself, with
+   one long paragraph.
+3. `C-c C-c`: the "Send message?" prompt appears. Answer `y`.
+4. Run `gmi pull` in `/opt/mail/gmarceau.gmail`: the message shows under the
+   `sent` tag in notmuch.
+5. In Gmail, the long paragraph wraps to the window.
+6. Reply (`r`) to a real HTML-only message and look at the quote.
 
 ### Settings in custom.el
 
