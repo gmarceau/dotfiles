@@ -369,6 +369,22 @@ proceed."
   "-" #'text-scale-decrease
   "=" #'text-scale-increase)
 
+;; C-x w <arrow> moves to the window in that direction, C-x w S-<arrow> swaps
+;; buffers with it.  Keep tapping arrows to repeat (repeat-mode).
+(defvar-keymap my/windmove-map
+  :repeat t
+  "<left>" #'windmove-left
+  "<right>" #'windmove-right
+  "<up>" #'windmove-up
+  "<down>" #'windmove-down
+  "S-<left>" #'windmove-swap-states-left
+  "S-<right>" #'windmove-swap-states-right
+  "S-<up>" #'windmove-swap-states-up
+  "S-<down>" #'windmove-swap-states-down)
+(let ((window-map (keymap-lookup nil "C-x w")))
+  (map-keymap (lambda (event command) (define-key window-map (vector event) command))
+              my/windmove-map))
+
                                         ;(define-key ghostel-mode-map "l", 'ghostel-clear)
 
 (defun indent-riffle (arg)
