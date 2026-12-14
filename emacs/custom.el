@@ -125,5 +125,5 @@
  '(notmuch-search-count ((t :foreground "#8a8f94")) nil "Grey, as Gmail's dates.")
  '(notmuch-search-date ((t :foreground "#8a8f94")) nil "Grey, as Gmail's dates.")
  '(notmuch-search-flagged-face ((t)) nil "Starred threads keep the normal colors; the star icon marks them.")
- '(notmuch-search-unread-face ((t :background "#272b2e" :extend t)) nil "Unread threads: a shade lighter background, no bold, as in Gmail.")
+ '(notmuch-search-unread-face ((t :background "#3b4043" :extend t)) nil "Unread threads: the background of user prompts in ECA chat buffers (default lightened by eca-chat-expandable-block-bg-shift-1), no bold.")
  '(notmuch-tag-face ((t :foreground "#8a8f94")) nil "Labels in soft grey."))
