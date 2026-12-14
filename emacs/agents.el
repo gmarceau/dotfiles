@@ -357,6 +357,8 @@ them by how much the redraw moved the prompt."
   (defun my-eca-chat-electric-pair-no-balance ()
     (setq-local electric-pair-preserve-balance nil))
   (add-hook 'eca-chat-mode-hook #'my-eca-chat-electric-pair-no-balance)
+
+  (add-hook 'eca-chat-mode-hook #'olivetti-mode)
   )
 
 (use-package agent-shell :commands agent-shell-send-dwim)
