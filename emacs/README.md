@@ -13,6 +13,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
 | `agents.el` | Claude Code, ECA, agent-shell |
+| `mail.el` | Reading mail with notmuch (see [Mail](#mail)) |
 | `custom.el` | Owned by Customize (`custom-file`, loaded first): every user option, theme, default face, safe local variables. Edit with `M-x customize-variable`; don't use `setopt` / `use-package :custom` in the other files (Customize would write them back as duplicates) |
 
 ## What changed (Nov 2026 modernization, epic dotfiles-117)
@@ -337,3 +338,153 @@ revision at point is the default:
   (`git-staged`), a single file (`git-file:<file>`), a commit
   (`git-revision:<full-sha>`), a range (`git-range:<base>..<target>`) —
   so a comment made in one review does not show in another.
+
+## Mail
+
+Reading mail with notmuch: HTML mail shown as Markdown, and threads.
+Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`).
+
+### Loading notmuch (B0)
+
+- notmuch.el comes from Homebrew's `notmuch` formula
+  (`/opt/homebrew/share/emacs/site-lisp/notmuch`, option
+  `my/mail-notmuch-lisp-directory`), never from MELPA. `mail.el` only puts
+  its autoloads in place: notmuch loads on the first `M-x notmuch`, so
+  startup costs nothing and runs no process. Without that directory,
+  `mail.el` shows a warning at startup and sets nothing up.
+- When notmuch first loads, a warning appears if notmuch.el and the
+  `notmuch` command have different versions.
+- Tests run only on synthetic mail, in a temporary Maildir with its own
+  notmuch config (`test/mail/mail-test-harness.el`); the harness refuses a
+  database under `/opt/mail`. Run them with:
+
+  ```sh
+  emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-harness-test.el -f ert-run-tests-batch-and-exit
+  ```
+
+### Pandoc wiring (B1)
+
+- **HTML mail shows as Markdown.** Needs pandoc (`brew install pandoc`;
+  tested with 3.14). In notmuch-show buffers, `mail.el` sets
+  `mm-text-html-renderer` buffer-locally (from `notmuch-show-mode-hook`)
+  to `my/mail-render-html-part`; notmuch then hands HTML parts to Gnus'
+  mm, which calls it. The global value is untouched, so Gnus and eww
+  render HTML as before. Nothing to set in `custom.el`; don't set
+  `mm-text-html-renderer` globally.
+- pandoc runs with `--sandbox`, the HTML on stdin, and a small Lua filter
+  (`mail-pandoc-minimal.lua`): tables are flattened, raw HTML is dropped.
+  Links and images stay normal Markdown, `[text](https://…)` and
+  `![alt](https://…)`; images are never fetched.
+- A message with both a plain and an HTML part still shows the plain part
+  (notmuch's `notmuch-multipart/alternative-discouraged`, left alone);
+  its HTML part isn't converted when the thread opens.
+- Gmail's `<br>` line breaks don't leave backslashes: breaks at the edge
+  of a paragraph are dropped, and a break inside one is two trailing
+  spaces.
+- Fail loud, no guessing: if pandoc is missing, fails or warns (for
+  example about bytes that aren't valid UTF-8, so a wrong charset
+  label), or if the part's charset is unknown, notmuch shows the error,
+  with pandoc's message, in place of the part. No fallback renderer.
+- Tests:
+
+  ```sh
+  emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-test.el -f ert-run-tests-batch-and-exit
+  ```
+
+### Converter setting and runner (B2)
+
+### pandoc + Lua converter (B3)
+
+### html2text converter (B4)
+
+### Plain or HTML, fallback, off switch, quote folding (B5)
+
+### Markdown fontification and safe links (B6)
+
+### Saved searches and thread reading (B7)
+
+- **`C-c m m`** opens the notmuch hello screen (`notmuch`). `C-x m`
+  (compose) and notmuch's own keys stay stock, except `SPC` in a thread
+  (below).
+- The hello screen lists six saved searches with their message counts:
+  inbox and the five Gmail tabs, each limited to the inbox. A search
+  with no messages is hidden (notmuch's default,
+  `notmuch-show-empty-saved-searches` nil). In notmuch, `j` then the
+  search's key jumps straight to it (`j i` for the inbox; the key alone
+  does nothing). Value for B11 to put in custom.el:
+
+  ```elisp
+  (notmuch-saved-searches
+   '((:name "inbox" :query "tag:inbox" :key "i")
+     (:name "personal" :query "tag:inbox and tag:personal" :key "p")
+     (:name "updates" :query "tag:inbox and tag:updates" :key "u")
+     (:name "forums" :query "tag:inbox and tag:forums" :key "f")
+     (:name "promotions" :query "tag:inbox and tag:promotions" :key "o")
+     (:name "social" :query "tag:inbox and tag:social" :key "s")))
+  ```
+
+- Threads read with notmuch.el's defaults; no notmuch option is changed.
+  In a thread (`notmuch-show`), messages that match the search are open,
+  the others collapsed to one header line:
+
+  | Key | Command |
+  |---|---|
+  | `n` / `p` | next / previous open message (skips collapsed ones) |
+  | `N` / `P` | next / previous message, open or collapsed |
+  | `M-n` / `M-p` | next / previous thread of the search |
+  | `SPC` / `DEL` | scroll down through the messages / back. `SPC` never archives: `mail.el` binds it to `notmuch-show-advance` instead of notmuch's `notmuch-show-advance-and-archive`, which archives the thread at its end |
+  | `a` / `A` / `x` / `X` | archive (remove `inbox`, which lieer pushes to Gmail): message / thread / message then exit / thread then exit |
+  | `RET` | open or collapse the message at point |
+  | `r` / `R` | reply to sender / to all |
+  | `+` / `-` | add / remove a tag on the message |
+  | `Z` | the thread as a tree (`notmuch-tree`) |
+  | `q` | back to the search |
+
+  In a search, `RET` opens the thread, `M-RET` opens it as a tree, `n` /
+  `p` move between threads.
+- **Unread**: stock notmuch. A message loses `unread` when point lands on
+  it while it is open (after a command such as `n`, `N` or `SPC`).
+  Collapsed messages you pass over stay unread. lieer pushes the change
+  to Gmail at the next `gmi push`. To mark a message unread again,
+  `+ unread RET` on it; notmuch then leaves it alone while the thread
+  stays open.
+- Tests (synthetic deep and branching threads: point after `n`, `p`,
+  `N`, `P`, `M-n`, `M-p`; collapsed messages stay unread; hello counts;
+  tree order):
+
+  ```sh
+  emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-threads-test.el -f ert-run-tests-batch-and-exit
+  ```
+
+### Fixture extractor (B8)
+
+When an HTML message renders badly, turn it into a test fixture with no
+content in it (`mail-scrub.el`):
+
+- `M-x my/mail-scrub-message` in a notmuch-show buffer, on the bad
+  message (or `M-x my/mail-scrub-file` on a saved `.html` file), writes a
+  copy where every text node, URL and attribute value is filler of the
+  same shape (letters become `x`/`X`, digits `9`, spaces and punctuation
+  stay; URLs keep their scheme). It offers `test/mail/html/`
+  (`my/mail-scrub-directory`) and opens the file. **Read it before
+  committing it.**
+- What is kept: the tags in `my/mail-scrub-kept-tags` (other tags are
+  removed, their contents kept; `script`, `style`, `meta`, forms… go
+  with their contents, `my/mail-scrub-dropped-tags`); the attributes
+  `colspan`, `rowspan`, `role`, `width` with their values
+  (`my/mail-scrub-kept-attributes`); `href`/`src` and `alt`/`title` as
+  filler. All other attributes (`class`, `style`, `id`…) and comments
+  are removed.
+- `M-x my/mail-scrub-render-file` shows an HTML file the way the reader
+  renders HTML mail, to check the scrubbed copy still shows the defect.
+  It uses the same converter as a message (`my/mail-html-to-markdown`).
+- Known limits: libxml repairs broken markup while parsing, so a defect
+  caused by malformed HTML may not survive; defects that come from CSS
+  (`style`, `class`, `<style>`) don't survive either.
+- Tests: `emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-scrub-test.el -f ert-run-tests-batch-and-exit`
+- For B11: the three commands need autoloads in `mail.el`, e.g.
+  `(autoload 'my/mail-scrub-message "mail-scrub" nil t)` (same for
+  `my/mail-scrub-file`, `my/mail-scrub-render-file`), with `emacs/` on
+  `load-path` or a full path. No Customize values needed.
+
+### Settings in custom.el (B11)

@@ -156,6 +156,7 @@ so `persp-state-load' can restore the last session."
 (load "~/dotfiles/emacs/dev-tools.el" nil t)
 (load "~/dotfiles/emacs/treesit-lsp.el" nil t)
 (load "~/dotfiles/emacs/agents.el" nil t)
+(load "~/dotfiles/emacs/mail.el" nil t)
 
 (dolist (init (file-expand-wildcards "~/dotfiles/*/init.el"))
   (load (file-name-sans-extension init) nil t))
