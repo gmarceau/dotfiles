@@ -306,4 +306,14 @@ attachments get part buttons (see `my/mail-part-button-p')."
 
 (add-hook 'notmuch-show-mode-hook #'my/mail-show-setup)
 
+;; The fixture extractor (mail-scrub.el) loads the first time you run one
+;; of its commands.
+(let ((scrub (expand-file-name "mail-scrub"
+                               (file-name-directory
+                                (or load-file-name byte-compile-current-file
+                                    buffer-file-name)))))
+  (dolist (command '(my/mail-scrub-message my/mail-scrub-file
+                     my/mail-scrub-render-file))
+    (autoload command scrub nil t)))
+
 ;;; mail.el ends here

@@ -5,16 +5,16 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 
 | File | What's in it |
 |---|---|
-| `early-init.el` | Before packages and the first frame: no toolbar, Menlo 18, package archives, native-comp silent |
-| `core.el` | Package machinery, defaults, perspective, loads the files below |
-| `editing.el` | Editing/navigation commands, editing and UI settings, global keys, `C-c` personal map |
-| `review.el` | Reviewing agent-generated changes: diff-hl, hunk-notes, their keys |
+| `early-init.el` | Runs before packages and the first frame: no toolbar, Menlo 18, package archives, silent native-comp |
+| `core.el` | Package machinery, defaults, perspective. Loads the files below |
+| `editing.el` | Editing and navigation commands, editing and UI settings, global keys, the `C-c` personal map |
+| `review.el` | Review of agent-generated changes: diff-hl, hunk-notes, their keys |
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
 | `agents.el` | Claude Code, ECA, agent-shell |
 | `mail.el` | Reading mail with notmuch (see [Mail](#mail)) |
-| `custom.el` | Owned by Customize (`custom-file`, loaded first): every user option, theme, default face, safe local variables. Edit with `M-x customize-variable`; don't use `setopt` / `use-package :custom` in the other files (Customize would write them back as duplicates) |
+| `custom.el` | Owned by Customize (`custom-file`, loaded first): every user option, theme, default face and safe local variable. Edit with `M-x customize-variable`. Do not use `setopt` or `use-package :custom` in the other files, because Customize would write them back as duplicates |
 
 ## What changed (Nov 2026 modernization, epic dotfiles-117)
 
@@ -22,182 +22,190 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 
 | Before | Now |
 |---|---|
-| `M-]` find tag at point, `M-[` pop tag | **Unbound.** Use `M-.` (`xref-find-definitions`, no prompt for the symbol at point; uses LSP in TS buffers, the Lisp backend in Elisp, TAGS elsewhere) and `M-,` (`xref-go-back`) |
-| `C-c >` only in old `js-mode` | Also works in `.js` / `.ts` / `.tsx` buffers (inserts ` //-> 0 ` at end of line) |
-| `C-c C-p` in Python ran `run-python` | Runs `compile`, like everywhere else. Start a REPL with `M-x run-python`; `C-c C-z` switches to it |
+| `M-]` find tag at point, `M-[` pop tag | **Unbound.** Use `M-.` (`xref-find-definitions`; it does not ask for the symbol at point; it uses LSP in TS buffers, the Lisp backend in Elisp, and TAGS elsewhere) and `M-,` (`xref-go-back`) |
+| `C-c >` only in old `js-mode` | Also works in `.js`, `.ts` and `.tsx` buffers. It inserts ` //-> 0 ` at the end of the line |
+| `C-c C-p` in Python ran `run-python` | Runs `compile`, as in every other mode. Start a REPL with `M-x run-python`. `C-c C-z` switches to it |
 | `C-z` (GUI) macro: TAB then down | Same, now a command: `C-u 5 C-z` indents 5 lines |
-| `C-c l` `font-lock-fontify-buffer` | **Unbound** (font-lock keeps up on its own now). In LSP buffers `C-c l` is the LSP prefix |
-| `C-c c` Claude Code prefix (shadowed `calculator`) | `C-c c` is `calculator` again; Claude Code moved to **`C-c k`** |
+| `C-c l` `font-lock-fontify-buffer` | **Unbound.** Font-lock keeps up on its own now. In LSP buffers `C-c l` is the LSP prefix |
+| `C-c c` Claude Code prefix (shadowed `calculator`) | `C-c c` is `calculator` again. Claude Code moved to **`C-c k`** |
 | `C-c <tab>` set tab width (GUI only) | `C-c TAB`: same command, now also in terminal Emacs |
-| `M-'` symbol search | Same behaviour (jumps to next occurrence, wrapping) |
-| `M-j` ace-jump-word-mode | `avy-goto-word-1`: same feel (type the word's first char, then the label). Labels are home-row keys; `C-u M-j` limits to the current window (ace-jump ignored `C-u` here). ace-jump-mode was unmaintained since 2013 |
+| `M-'` symbol search | Same behaviour (jumps to the next occurrence and wraps) |
+| `M-j` ace-jump-word-mode | `avy-goto-word-1`, with the same feel: type the first character of the word, then the label. Labels are home-row keys. `C-u M-j` limits the jump to the current window (ace-jump ignored `C-u` here). ace-jump-mode has had no updates since 2013 |
 
 ### Behaviour
 
-- **Difftastic in magit** (structural diffs, needs `difft`:
-  `brew install difftastic`): in magit's diff menu (`d`), `M-d` diffs and
-  `M-c` shows a commit; `M-RET` in `magit-blame`; `M-d` in the file
-  menu (`C-c M-g`); `M-=` in dired diffs the file at point.
+- **Difftastic in magit** (structural diffs; needs `difft`:
+  `brew install difftastic`): in the magit diff menu (`d`), `M-d` diffs and
+  `M-c` shows a commit. `M-RET` works in `magit-blame`, `M-d` in the file
+  menu (`C-c M-g`), and `M-=` in dired diffs the file at point.
 - **SQL buffers indent by syntax** (`sql-indent`'s `sqlind-minor-mode`
   turns on in `sql-mode`).
-- **ido completes every prompt**, not just files and buffers: `C-h f`,
+- **ido completes every prompt**, not only files and buffers: `C-h f`,
   `C-h v`, magit, lsp and other `completing-read` prompts
-  (`ido-completing-read+`), and `M-x`, with recently used commands first
-  (`amx`). `C-f` inside an ido prompt still falls back to plain completion.
-- **Python buffers have flycheck on** (it was silently off since `.py` opens in
-  `python-ts-mode`). `C-c n` jumps to the next error. Flycheck now knows
-  all current checkers: ruff, flake8, mypy, pyright, tflint, yamllint,
+  (`ido-completing-read+`), and `M-x`, with the most recently used commands
+  first (`amx`). `C-f` inside an ido prompt still falls back to plain
+  completion.
+- **Python buffers have flycheck on.** It was silently off, because `.py`
+  opens in `python-ts-mode`. `C-c n` jumps to the next error. Flycheck now
+  knows all current checkers: ruff, flake8, mypy, pyright, tflint, yamllint,
   hadolint, markdownlint…
-- **Killing `*scratch*`** still leaves a fresh, empty one behind (buried).
-- **Scrolling**: the screen moves a line at a time (built-in, replaces
+- **Killing `*scratch*`** still leaves a new, empty buffer behind (buried).
+- **Scrolling**: the screen moves one line at a time (built in; replaces
   `smooth-scrolling`). There is no `scroll-margin`: it fought
-  `pixel-scroll-precision-mode` and snapped the window back during slow scrolls.
-  Trackpad/mouse scrolling is pixel-smooth (`pixel-scroll-precision-mode`).
-  `C-<up>` / `C-<down>` still scroll 3 lines.
-- **Compilation colours** are applied only to new output, so long builds stay fast.
-- **Command key** is Meta (as before; a dead line saying Control was removed).
-- **Quitting saves perspectives.** On quit, `persp-mode` is turned on if
-  needed and the window/buffer layout is saved to `~/.emacs.perspective`.
+  `pixel-scroll-precision-mode` and snapped the window back during slow
+  scrolls. Trackpad and mouse scrolling are pixel-smooth
+  (`pixel-scroll-precision-mode`). `C-<up>` and `C-<down>` still scroll 3
+  lines.
+- **Compilation colours** apply only to new output, so long builds stay fast.
+- **The command key** is Meta, as before. A dead line that said Control is
+  removed.
+- **Quitting saves perspectives.** On quit, `persp-mode` turns on if needed
+  and Emacs saves the window and buffer layout to `~/.emacs.perspective`.
   Restore the last session with `M-x persp-state-load`.
 - **`C-x p g` (`project-find-regexp`) and `dired-do-find-regexp` search with ag**
   instead of grep (custom `xref-search-program` entry in `editing.el`).
-  Two differences from grep: use `\b` for word boundaries (`\<` and `\>`
-  silently match nothing under ag), and files with `:` in their name are
-  skipped, or make the search fail ("Search failed") when one of them
-  holds the first match.
+  Two differences from grep. Use `\b` for word boundaries (`\<` and `\>`
+  silently match nothing under ag). Files with `:` in their name are
+  skipped. If one of them holds the first match, the search fails
+  ("Search failed").
 - **`C-x C-f` no longer opens `http://` URLs** (`url-handler-mode` is off).
-- **`.als` files** open in `alloy-mode`; **`.prisma`** files in `prisma-ts-mode`
-  (it used to error).
+- **`.als` files** open in `alloy-mode`. **`.prisma`** files open in
+  `prisma-ts-mode` (it used to error).
 - **Dockerfiles** (`Dockerfile`, `*.Dockerfile`) open in the built-in
-  `dockerfile-ts-mode`; the `dockerfile-mode` package is gone.
-- **TypeScript/TSX highlighting is complete again**: the grammars were
-  rebuilt from Emacs 31's own recipes (the old v0.20 pins didn't match
-  Emacs 31's font-lock rules).
+  `dockerfile-ts-mode`. The `dockerfile-mode` package is gone.
+- **TypeScript/TSX highlighting is complete again.** The grammars were
+  rebuilt from the recipes of Emacs 31 (the old v0.20 pins did not match the
+  font-lock rules of Emacs 31).
 - The first frame opens without a toolbar and at its final size (no flash).
 
 ### Commands
 
 | Before | Now |
 |---|---|
-| `M-x debug-on-error`, `M-x truncate-lines` | Same names still work (aliases of `toggle-debug-on-error`, `toggle-truncate-lines`) |
-| `C-c f i` with empty input | Now inserts the current buffer's file name, as documented (was broken) |
+| `M-x debug-on-error`, `M-x truncate-lines` | The same names still work (aliases of `toggle-debug-on-error`, `toggle-truncate-lines`) |
+| `C-c f i` with empty input | Now inserts the file name of the current buffer, as documented (it was broken) |
 | `M-x indent-buffer` | Now indents the whole buffer correctly |
-| `C-c j` reformatted JSON with `python -m json.tool` (broken: no `python` on PATH) | Built-in `json-pretty-print` on the region (2-space indent). Invalid JSON: truncated input does nothing; trailing junk reformats the valid part, then errors |
-| `C-u C-o` errored | Opens a line 4 lines down (`C-u C-u`: 16, `M-- C-o`: 1 up) |
-| `C-c m b` ran an undefined `bind-last-kdb-macro` | `kmacro-bind-to-key` (same as `C-x C-k b`): bind the last macro to a key for this session. To keep one, name it (`C-x C-k n`) and `M-x insert-kbd-macro` into your config |
-| `M-x ack` (full-ack) | Removed: use `C-c f a` (`ag`) |
-| `M-x find-file-in-project` | Removed: use `C-c f z f` (fzf) |
+| `C-c j` reformatted JSON with `python -m json.tool` (broken: no `python` on PATH) | Built-in `json-pretty-print` on the region (2-space indent). Invalid JSON: truncated input does nothing. Trailing junk reformats the valid part, then signals an error |
+| `C-u C-o` errored | Opens a line 4 lines down. `C-u C-u` gives 16 lines. `M-- C-o` opens 1 line up |
+| `C-c m b` ran an undefined `bind-last-kdb-macro` | `kmacro-bind-to-key` (same as `C-x C-k b`): binds the last macro to a key for this session. To keep a macro, name it (`C-x C-k n`), then run `M-x insert-kbd-macro` in your config |
+| `M-x ack` (full-ack) | Removed. Use `C-c f a` (`ag`) |
+| `M-x find-file-in-project` | Removed. Use `C-c f z f` (fzf) |
 | `C-c p` projectile prefix, `<f4>` projectile-ag | Removed with projectile. `<f4>` is back to the Emacs default (end/call keyboard macro). Use `C-c f z f` (fzf) and `C-c f a` (ag) |
-| `M-x swiper` | Removed: use `C-s` / `M-'` |
-| `M-x multi-term` | Removed: use ghostel |
+| `M-x swiper` | Removed. Use `C-s` or `M-'` |
+| `M-x multi-term` | Removed. Use ghostel |
 | `M-x nodejs-repl`, `M-x pylint`, elpy, aider, paredit, smartparens, origami | Removed |
-| `C-c w`, `C-c n`, `<f8>`, `S-<f8>` | Now work right after startup (they used to do nothing until agent-shell / flycheck / ECA had loaded) |
-| Other removed packages | groovy-mode, bazel, typescript-mode (typescript-ts-mode is used), tree-sitter + tree-sitter-langs (built-in treesit is used), flymake-shellcheck (flycheck has shellcheck), flx-ido, corfu, prettier.el (apheleia runs Prettier), elmacro, xterm-color, smartrep, fill-column-indicator, smooth-scrolling, the ELPA which-key (built in, still off), monokai and solarized themes |
-| pycoverage | Removed: `coverage lcov`, then `M-x coverlay-watch-file` on the `.lcov` file (highlights uncovered lines, refreshes when the file changes; works for JS/TS too) |
+| `C-c w`, `C-c n`, `<f8>`, `S-<f8>` | Now work right after startup (they did nothing until agent-shell, flycheck or ECA had loaded) |
+| Other removed packages | groovy-mode, bazel, typescript-mode (typescript-ts-mode replaces it), tree-sitter + tree-sitter-langs (the built-in treesit replaces them), flymake-shellcheck (flycheck has shellcheck), flx-ido, corfu, prettier.el (apheleia runs Prettier), elmacro, xterm-color, smartrep, fill-column-indicator, smooth-scrolling, the ELPA which-key (built in, still off), monokai and solarized themes |
+| pycoverage | Removed. Run `coverage lcov`, then `M-x coverlay-watch-file` on the `.lcov` file. It highlights uncovered lines and refreshes when the file changes. It works for JS/TS too |
 
 ### Packages
 
-- Every package is declared with `use-package` next to its config, and
-  installs itself on first start. **To add a package**, add
-  `(use-package NAME :defer t)` (or with `:config …`) to the topic file;
-  don't use `M-x package-install` alone, or the next autoremove deletes it.
-- **To remove one**, delete its `use-package` form, restart, then
+- Declare every package with `use-package` next to its config. It installs
+  itself on first start. **To add a package**, add
+  `(use-package NAME :defer t)` (or with `:config …`) to the topic file.
+  Do not use `M-x package-install` alone: the next autoremove deletes the
+  package.
+- **To remove one**, delete its `use-package` form, restart, then run
   `M-x package-autoremove`.
-- `package-selected-packages` is computed from the declarations at startup
-  and is no longer saved in `custom.el`. `save-packages` is gone.
-- Built-in libraries are declared with `:ensure nil`.
-- Machine-specific config: `~/dotfiles/<name>/init.el`, loaded last.
-  Declare its packages with `use-package` too, before running
-  `package-autoremove` there. Libraries that aren't on ELPA (a local
-  `.el` file) need `:ensure nil`, or every start tries to install them.
-- **Packages kept for M-x only** (no binding on purpose): `lab`
+- Emacs computes `package-selected-packages` from the declarations at
+  startup. It no longer saves the variable in `custom.el`. `save-packages`
+  is gone.
+- Declare built-in libraries with `:ensure nil`.
+- Machine-specific config goes in `~/dotfiles/<name>/init.el`, which loads
+  last. Declare its packages with `use-package` too, before you run
+  `package-autoremove` there. Libraries that are not on ELPA (a local
+  `.el` file) need `:ensure nil`. Otherwise every start tries to install
+  them.
+- **Packages kept for M-x only** (no binding, on purpose): `lab`
   (GitLab: `M-x lab-…`), `ucs-utils`, `pyvenv` (`M-x pyvenv-activate`,
-  needed for dape's `debugpy`), `coverlay` (`M-x coverlay-watch-file`).
+  needed for `debugpy` in dape), `coverlay` (`M-x coverlay-watch-file`).
 - If `~/.emacs.d/early-init.el` is missing, startup shows a `dotfiles`
-  warning with the `ln -s` command: without it MELPA isn't configured.
+  warning with the `ln -s` command. Without that file, MELPA is not
+  configured.
 
 ### Tree-sitter
 
-- Emacs 31 modes carry their own grammar recipes, pinned to commits that
-  match their highlighting. When a grammar is missing, Emacs **asks to
-  install it** the first time you open such a file (needs a C compiler).
+- The modes of Emacs 31 carry their own grammar recipes, pinned to commits
+  that match their highlighting. When a grammar is missing, Emacs **asks to
+  install it** the first time you open such a file (it needs a C compiler).
   Reinstall one by hand with `M-x treesit-install-language-grammar`.
 - The only custom recipe left is prisma (`treesit-lsp.el`). The old
-  `os/setup-install-grammars` (installed old pinned grammars at startup)
+  `os/setup-install-grammars` (it installed old pinned grammars at startup)
   is gone.
-- Which languages use tree-sitter modes is set by `treesit-enabled-modes`:
-  Python, CSS, TypeScript, C/C++, Bash, JSON, Dockerfile. JavaScript (`.js`, `.mjs`,
-  `.cjs`, `.jsx`, and `js-mode`) still opens in the TypeScript modes, and
-  `json-mode` maps to `json-ts-mode`. YAML, Go, Rust, TOML, Markdown keep
-  their regular modes.
+- `treesit-enabled-modes` sets which languages use tree-sitter modes:
+  Python, CSS, TypeScript, C/C++, Bash, JSON, Dockerfile. JavaScript (`.js`,
+  `.mjs`, `.cjs`, `.jsx`, and `js-mode`) still opens in the TypeScript
+  modes, and `json-mode` maps to `json-ts-mode`. YAML, Go, Rust, TOML and
+  Markdown keep their regular modes.
 
 ### TypeScript language server
 
-TypeScript 7 (July 2026) is the Go rewrite and no longer ships
-`tsserver.js`, so `typescript-language-server` (lsp-mode's `ts-ls`)
-can't start with it. The config disables `ts-ls` and uses **tsgo**,
-TypeScript 7's native server. On each machine:
+TypeScript 7 (July 2026) is the Go rewrite. It no longer ships
+`tsserver.js`, so `typescript-language-server` (the `ts-ls` of lsp-mode)
+cannot start with it. The config disables `ts-ls` and uses **tsgo**, the
+native server of TypeScript 7. On each machine:
 
-1. `M-x package-refresh-contents`, then `M-x package-upgrade RET lsp-mode`
-   — lsp-mode needs to be from
-   Oct 2026 or later (PR #5113); older versions send `null` fields that
-   tsgo rejects ("cannot unmarshal … inlineCompletion").
-2. `M-x lsp-install-server RET tsgo` — installs `@typescript/native-preview`
+1. `M-x package-refresh-contents`, then `M-x package-upgrade RET lsp-mode`.
+   lsp-mode must be from Oct 2026 or later (PR #5113). Older versions send
+   `null` fields that tsgo rejects ("cannot unmarshal … inlineCompletion").
+2. `M-x lsp-install-server RET tsgo` installs `@typescript/native-preview`
    under `~/.emacs.d/.cache/lsp/`.
 
-Then opening a `.ts`/`.tsx`/`.js`/`.jsx` file starts tsgo: completion
-(company), `M-?` references, `M-.` definitions, flycheck
-diagnostics. If lsp-mode is too old, a `dotfiles` warning says so when
-it loads.
+Then opening a `.ts`, `.tsx`, `.js` or `.jsx` file starts tsgo. You get
+completion (company), `M-?` references, `M-.` definitions and flycheck
+diagnostics. If lsp-mode is too old, a `dotfiles` warning says so when it
+loads.
 
-tsgo always checks with its own TypeScript 7, never the project's
-installed version. A repo still on TypeScript 5 can show errors for
-options TS 7 removed, e.g. `TS5102 Option 'baseUrl' has been removed`,
-`TS5108 Option 'target=ES5' has been removed`, `moduleResolution: node`,
-`esModuleInterop: false`. Those are real TS 7 incompatibilities in the
-project's `tsconfig.json`, not an Emacs problem.
+tsgo always checks with its own TypeScript 7, never with the version that
+the project installed. A repo that is still on TypeScript 5 can show errors
+for options that TS 7 removed, for example
+`TS5102 Option 'baseUrl' has been removed`,
+`TS5108 Option 'target=ES5' has been removed`, `moduleResolution: node` and
+`esModuleInterop: false`. These are real TS 7 incompatibilities in the
+`tsconfig.json` of the project. They are not an Emacs problem.
 
 ### Debugging (dape)
 
-`M-x dape` (`C-x C-a d`) starts a debug session; `C-x C-a b` toggles a
-breakpoint. Once a session runs, `n` (next), `s` (step in), `o` (out),
-`c` (continue) repeat without the prefix (`repeat-mode`). Modified
-buffers are saved first. Configs to type at the prompt:
+`M-x dape` (`C-x C-a d`) starts a debug session. `C-x C-a b` toggles a
+breakpoint. While a session runs, `n` (next), `s` (step in), `o` (out) and
+`c` (continue) repeat without the prefix (`repeat-mode`). Emacs saves
+modified buffers first. Configs to type at the prompt:
 
 | Config | For |
 |---|---|
-| `js-debug-node` / `js-debug-node-ts` | A `.js` / `.ts` file run by node (node 22.18+ runs TypeScript itself) |
-| `js-debug-tsx`, `js-debug-ts-node` | TypeScript through `tsx` / `ts-node` (must be installed) |
+| `js-debug-node` / `js-debug-node-ts` | A `.js` / `.ts` file that node runs (node 22.18+ runs TypeScript itself) |
+| `js-debug-tsx`, `js-debug-ts-node` | TypeScript through `tsx` / `ts-node` (you must install them) |
 | `js-debug-node-attach` | A running `node --inspect` process (port 9229) |
-| `debugpy` | Python; needs `uv add --dev debugpy` in the project and its venv active (`M-x pyvenv-activate`) |
+| `debugpy` | Python. Needs `uv add --dev debugpy` in the project and its venv active (`M-x pyvenv-activate`) |
 
 **Walkthrough**
 
 - *TypeScript / Node file*: open the `.ts` (or `.js`) file, put point on a
-  line and `C-x C-a b`, then `C-x C-a d` and pick `js-debug-node-ts`
-  (`js-debug-node` for `.js`). Step with `n` / `s` / `o` / `c`; the
-  info and REPL windows open on the right, and variable values show
-  inline in the buffer.
-- *A Node server already running*: start it with `node --inspect …`,
-  set breakpoints in the `.ts` sources (source maps map them), then
+  line and press `C-x C-a b`. Then press `C-x C-a d` and pick
+  `js-debug-node-ts` (`js-debug-node` for `.js`). Step with `n` / `s` / `o` /
+  `c`. The info and REPL windows open on the right, and variable values
+  show inline in the buffer.
+- *A Node server that already runs*: start it with `node --inspect …`, set
+  breakpoints in the `.ts` sources (source maps map them), then press
   `C-x C-a d` and pick `js-debug-node-attach`.
-- *Python*: in the project, `uv add --dev debugpy` once; in Emacs,
-  `M-x pyvenv-activate` and pick its `.venv`. Then a breakpoint with
-  `C-x C-a b`, and `C-x C-a d`, `debugpy`.
+- *Python*: in the project, run `uv add --dev debugpy` once. In Emacs, run
+  `M-x pyvenv-activate` and pick its `.venv`. Then set a breakpoint with
+  `C-x C-a b`, press `C-x C-a d`, and pick `debugpy`.
 - *Done*: `C-x C-a q` quits the session (`dape-quit`).
 
-Override options after the name, e.g. `js-debug-node-ts :program "src/main.ts"`.
-To fix a project's default, set `dape-command` in its `.dir-locals.el`.
-The JS adapter lives in `~/.emacs.d/debug-adapters/js-debug` (machine-local).
-Install it by extracting the `js-debug-dap-v*.tar.gz` asset of the latest
+Override options after the name, for example
+`js-debug-node-ts :program "src/main.ts"`. To set the default for a
+project, set `dape-command` in its `.dir-locals.el`. The JS adapter lives
+in `~/.emacs.d/debug-adapters/js-debug` (machine-local). To install it,
+extract the `js-debug-dap-v*.tar.gz` asset of the latest
 [vscode-js-debug release](https://github.com/microsoft/vscode-js-debug/releases)
-into `~/.emacs.d/debug-adapters/`; `js-debug/src/dapDebugServer.js` should
-exist afterwards.
+into `~/.emacs.d/debug-adapters/`. Afterwards, `js-debug/src/dapDebugServer.js`
+should exist.
 
 ### Refactoring the config
 
 `bin/emacs-config-snapshot` prints every binding, variable, dotfiles
-function, advice and saved face after loading the config. Diff two runs:
+function, advice and saved face after it loads the config. Diff two runs:
 
 ```sh
 bin/emacs-config-snapshot > before.txt
@@ -206,10 +214,10 @@ LC_ALL=C diff -a before.txt <(bin/emacs-config-snapshot)
 ```
 
 The snapshot also loads the review libraries (magit, hunk-notes,
-diff-hl), so the review keymaps are covered — the `C-c ,` entry
-map, the hunk-notes menu, diff-hl's `C-x v` prefix.
+diff-hl), so it covers the review keymaps: the `C-c ,` entry map, the
+hunk-notes menu and the `C-x v` prefix of diff-hl.
 
-To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
+To test a real startup in batch mode, run `emacs --batch -u $USER --eval '…'`
 (`--batch` alone skips early-init and package activation).
 
 ## Key reference
@@ -232,7 +240,7 @@ To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 | `C-c <up>` / `C-c <down>` | up-list (pushes) / pop back | | |
 | `C-c m b` | bind last macro to a key (session; `C-x C-k b`) | `C-c m d` | global-unset-key |
 
-`C-c f` — files and search:
+`C-c f`: files and search:
 
 | Key | Command | Key | Command |
 |---|---|---|---|
@@ -241,8 +249,8 @@ To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 | `C-c f b` | browse-url-at-point | `C-c f d` | find-name-dired |
 | `C-c f j` | jump-to-code | `C-c f z f/d/b` | fzf / fzf in dir / fzf buffer |
 
-`C-c ,` (and diff-hl on `C-x v`) — reviewing agent-generated changes: see
-[Reviewing agent-generated changes](#reviewing-agent-generated-changes).
+`C-c ,` (and diff-hl on `C-x v`) handle the review of agent-generated
+changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-changes).
 
 ### Global
 
@@ -257,23 +265,23 @@ To test a real startup in batch: `emacs --batch -u $USER --eval '…'`
 | `C-<up>/<down>` | scroll 3 lines | `M-s-<left>/<right>` | previous/next buffer |
 | `<f2>` / `M-<f2>` | call macro / on region lines | `<f4>` | end/call macro (Emacs default) |
 | `<f9>` / `M-<f9>` | recompile / go to *compilation* | `<f8>` / `S-<f8>` | ECA next attention (/ in project) |
-| `<f3>` / `S-<f3>` | ECA next / previous chat, all workspaces (like `next-buffer`). Used to record a macro: record with `C-x (` now | | |
+| `<f3>` / `S-<f3>` | ECA next / previous chat, all workspaces (like `next-buffer`). It used to record a macro; record one with `C-x (` now | | |
 | `C-x n i` | narrow to indirect buffer | `C-x $` | selective display at column |
 | `C-h n` | man | `C-z` (GUI) | indent line, next line |
 | `M-.` / `M-,` | xref definition / back | `C-c l` (LSP buffers) | LSP prefix |
 
 ## Reviewing agent-generated changes
 
-Review what a coding agent changed without leaving the editor: `diff-hl`
-marks the changed lines with fringe bars in the file itself; `hunk-notes`
-lets you annotate the diff — magit's included — with inline comments; and
-one command hands all comments to the agent as a single Markdown prompt in
-its chat (ECA by default).
+Review what a coding agent changed without leaving the editor. `diff-hl`
+marks the changed lines with fringe bars in the file itself. `hunk-notes`
+lets you annotate the diff, magit's included, with inline comments. One
+command hands all comments to the agent as a single Markdown prompt in its
+chat (ECA by default).
 
 ### Entry points
 
-diff-hl's own keys, active in every file buffer (and repeatable —
-`C-x v ] ] ]`):
+The keys of diff-hl are active in every file buffer, and they repeat
+(`C-x v ] ] ]`):
 
 | Key | Command |
 |---|---|
@@ -282,26 +290,26 @@ diff-hl's own keys, active in every file buffer (and repeatable —
 | `C-x v n` | revert the hunk at point |
 | `C-x v s` (or `S`) | stage the hunk at point (region: choose hunks) |
 
-Start a review with hunk-notes — the same `C-c ,` prefix its review
-buffers use (inside a review buffer or a magit diff, where hunk-notes
-is on, its own keys win — `C-c , s` sends, `C-c , r` resolves):
+Start a review with hunk-notes. It uses the same `C-c ,` prefix as its
+review buffers. Inside a review buffer or a magit diff, where hunk-notes is
+on, its own keys win: `C-c , s` sends and `C-c , r` resolves:
 
 | Key | Command |
 |---|---|
 | `C-c , r` | review any git revision |
-| `C-c , m` | from magit-status or a magit diff, review the commit at point in its own buffer (keyed by the commit); from a plain diff buffer, start a review in place; inside a review buffer, errors politely — `C-c , w` / `C-c , r` instead |
-| `C-c , o f` | review one file's changes since HEAD (staged and unstaged together) |
-| `C-c , o r` | review a git range (`base..target`, e.g. an agent's whole branch) |
+| `C-c , m` | in magit-status or a magit diff, review the commit at point in its own buffer (keyed by the commit); in a plain diff buffer, start a review in place; inside a review buffer, it shows an error: use `C-c , w` or `C-c , r` there instead |
+| `C-c , o f` | review the changes to one file since HEAD (staged and unstaged together) |
+| `C-c , o r` | review a git range (`base..target`, for example the whole branch of an agent) |
 | `C-c , o d` | review the diff buffer you are in (any unified diff) |
 | `C-c , w` / `u` / `i` / `h` | review all changes since HEAD / unstaged / staged (**i**ndex) / last commit |
 
-All four open on the file and line at point: a magit file or hunk, or
-the file you are visiting.
+All four open at the file and line at point. That is a magit file or hunk,
+or the file that you visit.
 
-Point the fringe bars at a revision — after an agent commits, `C-x v r`
-(**r**eference) keeps the bars showing its changes. Capital for every
-repository, `C-u` to reset; from a log-view or annotate buffer the
-revision at point is the default:
+Point the fringe bars at a revision. After an agent commits, `C-x v r`
+(**r**eference) keeps the bars showing its changes. The capital letter sets
+it for every repository, and `C-u` resets it. From a log-view or annotate
+buffer, the default is the revision at point:
 
 | Key | Command |
 |---|---|
@@ -325,19 +333,20 @@ revision at point is the default:
 | `C-c , q` | leave the review |
 
 - **diff-hl** marks uncommitted changes with fringe bars in every visited
-  file (flycheck moved to the right fringe); highlighting, LSP and the rest
-  stay untouched. Bars cover uncommitted changes; after an agent commits,
-  point them at any revision with `C-x v r` (`diff-hl-set-reference-rev-in-project`).
-- **hunk-notes** keeps the comments, persisted locally per diff. Magit and
-  other diff buffers start annotatable automatically; sending the prompt
-  opens the ECA chat if none is open. `C-c , u` / `i` / `h` open the
+  file (flycheck moved to the right fringe). Highlighting, LSP and the rest
+  stay untouched. The bars cover uncommitted changes. After an agent
+  commits, point them at any revision with `C-x v r`
+  (`diff-hl-set-reference-rev-in-project`).
+- **hunk-notes** keeps the comments and saves them locally for each diff.
+  Magit and other diff buffers start annotatable automatically. Sending the
+  prompt opens the ECA chat if none is open. `C-c , u` / `i` / `h` open the
   unstaged, staged or last-commit diff at the file and line at point.
   Every review keeps its own comments, keyed by its review key under
-  `~/.emacs.d/hunk-notes/reviews/` — the working copy
-  (`git-working-copy`), unstaged (`git-unstaged`), staged
-  (`git-staged`), a single file (`git-file:<file>`), a commit
-  (`git-revision:<full-sha>`), a range (`git-range:<base>..<target>`) —
-  so a comment made in one review does not show in another.
+  `~/.emacs.d/hunk-notes/reviews/`: the working copy (`git-working-copy`),
+  unstaged (`git-unstaged`), staged (`git-staged`), a single file
+  (`git-file:<file>`), a commit (`git-revision:<full-sha>`) or a range
+  (`git-range:<base>..<target>`). So a comment made in one review does not
+  show in another.
 
 ## Mail
 
@@ -346,16 +355,16 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 
 ### Loading notmuch (B0)
 
-- notmuch.el comes from Homebrew's `notmuch` formula
+- notmuch.el comes from the Homebrew `notmuch` formula
   (`/opt/homebrew/share/emacs/site-lisp/notmuch`, option
   `my/mail-notmuch-lisp-directory`), never from MELPA. `mail.el` only puts
-  its autoloads in place: notmuch loads on the first `M-x notmuch`, so
-  startup costs nothing and runs no process. Without that directory,
+  its autoloads in place. notmuch loads on the first `M-x notmuch`, so
+  startup costs nothing and starts no process. Without that directory,
   `mail.el` shows a warning at startup and sets nothing up.
 - When notmuch first loads, a warning appears if notmuch.el and the
   `notmuch` command have different versions.
 - Tests run only on synthetic mail, in a temporary Maildir with its own
-  notmuch config (`test/mail/mail-test-harness.el`); the harness refuses a
+  notmuch config (`test/mail/mail-test-harness.el`). The harness refuses a
   database under `/opt/mail`. Run them with:
 
   ```sh
@@ -364,74 +373,82 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 
 ### Pandoc wiring (B1)
 
-- **HTML mail shows as Markdown.** Needs pandoc (`brew install pandoc`;
+- **HTML mail shows as Markdown.** It needs pandoc (`brew install pandoc`;
   tested with 3.14). In notmuch-show buffers, `mail.el` sets
   `mm-text-html-renderer` buffer-locally (from `notmuch-show-mode-hook`)
-  to `my/mail-render-html-part`; notmuch then hands HTML parts to Gnus'
-  mm, which calls it. The global value is untouched, so Gnus and eww
-  render HTML as before. Nothing to set in `custom.el`; don't set
-  `mm-text-html-renderer` globally.
-- pandoc reads with `--from=html+raw_html` so an `<iframe>` (usually a
-  tracking frame) stays raw HTML and is dropped; plain `html` makes
-  pandoc fetch the iframe's `src` to inline it.
+  to `my/mail-render-html-part`. notmuch then hands HTML parts to the mm
+  library of Gnus, which calls that function. The global value stays
+  unchanged, so Gnus and eww render HTML as before. Set nothing in
+  `custom.el`, and do not set `mm-text-html-renderer` globally.
+- pandoc reads with `--from=html+raw_html`, so an `<iframe>` (usually a
+  tracking frame) stays raw HTML and is dropped. Plain `html` makes pandoc
+  fetch the `src` of the iframe to inline it.
 - pandoc runs with `--sandbox`, the HTML on stdin, and a small Lua filter
-  (`mail-pandoc-minimal.lua`): tables are flattened, raw HTML is dropped.
-  Links and images stay normal Markdown, `[text](https://…)` and
-  `![alt](https://…)`; images are never fetched. A link whose text is
-  its own address shows as the bare address (no `<…>`); notmuch makes
+  (`mail-pandoc-minimal.lua`). The filter flattens tables and drops raw
+  HTML. Links and images stay normal Markdown, `[text](https://…)` and
+  `![alt](https://…)`. The reader never fetches images. A link whose text
+  is its own address shows as the bare address (no `<…>`). notmuch makes
   it clickable.
-- A message with both a plain and an HTML part still shows the plain part
-  (notmuch's `notmuch-multipart/alternative-discouraged`, left alone);
-  its HTML part isn't converted when the thread opens.
-- Gmail's `<br>` line breaks don't leave backslashes: breaks at the edge
-  of a paragraph are dropped, and a break inside one is two trailing
-  spaces.
-- Fail loud, no guessing: if pandoc is missing, fails or warns (for
-  example about bytes that aren't valid UTF-8, so a wrong charset
-  label), or if the part's charset is unknown, notmuch shows the error,
-  with pandoc's message, in place of the part. No fallback renderer.
+- `custom.el` sets the `notmuch-multipart/alternative-discouraged` option
+  of notmuch. A message with both a plain part and an HTML part therefore
+  shows only the HTML part (see B5).
+- Gmail's `<br>` line breaks do not leave backslashes. The converter drops
+  breaks at the edge of a paragraph. A break inside a paragraph becomes two
+  trailing spaces.
+- Fail loud, no guessing. If pandoc is missing, fails or warns, or if the
+  charset of the part is unknown, notmuch shows the error, with the pandoc
+  message, in place of the part. A warning can come, for example, from bytes
+  that are not valid UTF-8, which means a wrong charset label. There is no
+  fallback renderer.
 - Tests:
 
   ```sh
   emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-test.el -f ert-run-tests-batch-and-exit
   ```
 
-### Converter setting and runner (B2)
-
 ### pandoc + Lua converter (B3)
 
-### html2text converter (B4)
+- pandoc is the only converter: one plain function,
+  `my/mail-html-to-markdown`, with no setting to choose another. (An
+  html2text converter and a converter setting were planned and dropped,
+  because the pandoc output was good enough.)
+- `mail-pandoc-minimal.lua` does four things, and a test in
+  `test/mail/mail-test.el` covers each one. It flattens tables (layout
+  tables read as prose). It drops line breaks at the edges of a paragraph.
+  It labels a link around a lone image with the alt text of the image. It
+  writes a link to itself as the bare address.
+- Not handled: empty-text links; `javascript:` and `data:` URLs in the
+  Markdown (they never open: only `http` and `https` links open, see B6);
+  tables worth keeping; and `display:none` elements.
 
 ### Always the HTML, no alternative buttons, quote folding (B5)
 
-- **A message with both a plain and an HTML part shows only the HTML**
-  (as Markdown), never the plain text, whatever the plain part looks
-  like. That is notmuch's `notmuch-multipart/alternative-discouraged`
-  set to `("text/plain")` in `custom.el`; a `multipart/related` (HTML
-  plus inline images) is chosen over the plain part too. Plain-only mail
+- **A message with both a plain part and an HTML part shows only the HTML**
+  (as Markdown), never the plain text, whatever the plain part looks like.
+  This is the `notmuch-multipart/alternative-discouraged` option of
+  notmuch, set to `("text/plain")` in `custom.el`. A `multipart/related`
+  (HTML plus inline images) also wins over the plain part. Plain-only mail
   shows its text as before.
-- **Part buttons only for attachments.** No `[ multipart/alternative ]`,
-  `[ text/plain ]` or `[ text/html ]` buttons: in notmuch-show buffers,
-  `mail.el` sets `notmuch-show-insert-header-p-function` buffer-locally
-  to `my/mail-part-button-p`, which gives a button only to parts with a
+- **Part buttons only for attachments.** There are no
+  `[ multipart/alternative ]`, `[ text/plain ]` or `[ text/html ]` buttons.
+  In notmuch-show buffers, `mail.el` sets
+  `notmuch-show-insert-header-p-function` buffer-locally to
+  `my/mail-part-button-p`. That function gives a button only to parts with a
   file name or whose type is neither `text/*` nor `multipart/*` (PDFs,
-  images, `.txt` attachments...). The unchosen alternative has no button,
-  so notmuch doesn't insert it at all. That variable is a `defvar`, not a
-  Customize option, so it isn't in `custom.el`; reply buffers keep
-  notmuch's own rule.
-- **Quoted text folds.** After inserting the Markdown, `mail.el` runs
-  notmuch's `notmuch-wash-excerpt-citations` over it (not the whole
-  text/plain hook, which would re-wrap the Markdown). pandoc writes
-  Gmail's quoted reply (`<blockquote class="gmail_quote">`) as `>`
-  lines, so it folds like a plain-text citation: the first and last 3
-  lines show, the middle is behind a `[ N more citation lines ]` button.
-  Any other Markdown blockquote in the mail folds the same way, and a
-  short signature after a `--` line folds too.
-- `custom.el` (for B11):
-
-  ```elisp
-  '(notmuch-multipart/alternative-discouraged '("text/plain"))
-  ```
+  images, `.txt` attachments...). The alternative that is not chosen has no
+  button, so notmuch does not insert it at all. That variable is a
+  `defvar`, not a Customize option, so it is not in `custom.el`. Reply
+  buffers keep the own rule of notmuch.
+- **Quoted text folds.** After it inserts the Markdown, `mail.el` runs
+  `notmuch-wash-excerpt-citations` of notmuch over it. It does not run the
+  whole text/plain hook, which would wrap the Markdown again. pandoc writes
+  the quoted reply of Gmail (`<blockquote class="gmail_quote">`) as `>`
+  lines, so it folds like a plain-text citation. The first and last 3 lines
+  show, and the middle is behind a `[ N more citation lines ]` button. Any
+  other Markdown blockquote in the mail folds the same way, and a short
+  signature after a `--` line folds too.
+- `custom.el` sets `notmuch-multipart/alternative-discouraged` to
+  `("text/plain")` (see "Settings in custom.el" below).
 
 - Tests: the B5 section of `test/mail/mail-test.el`, with fixtures in
   `test/mail/eml/`.
@@ -440,71 +457,62 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 
 - **HTML mail looks as it does in `markdown-view-mode`.** Headings,
   bold, italics, code, lists (bullets) and quotes are styled, and the
-  markup (`**`, `[`, `](URL)`, `# `) is hidden. The thread buffer isn't
-  put in a Markdown mode: `my/mail-fontify-markdown` fontifies each part
-  in a temporary `markdown-view-mode` buffer and copies it back with
-  markdown-mode's text properties (faces, hidden markup, link keymap,
-  help-echo). The thread hides the `markdown-markup` invisibility spec,
-  as markdown-view-mode does (`markdown-mode` from ELPA, loaded with the
-  first HTML part; it must be installed).
-- notmuch puts a URL button on every URL in the thread, the hidden URL
-  of a Markdown link too, and its underline showed around the link
-  text; `my/mail-unbutton-hidden-urls` (advice after
+  markup (`**`, `[`, `](URL)`, `# `) is hidden. The thread buffer is not
+  put in a Markdown mode. `my/mail-fontify-markdown` fontifies each part in
+  a temporary `markdown-view-mode` buffer and copies it back with the text
+  properties of markdown-mode (faces, hidden markup, link keymap,
+  help-echo). The thread hides the `markdown-markup` invisibility spec, as
+  markdown-view-mode does. (`markdown-mode` comes from ELPA and loads with
+  the first HTML part. You must install it.)
+- notmuch puts a URL button on every URL in the thread, including the
+  hidden URL of a Markdown link, and its underline showed around the link
+  text. `my/mail-unbutton-hidden-urls` (advice after
   `notmuch-show-buttonise-links`) removes the buttons on hidden text.
-- **Links.** The text of a link is clickable as in markdown-view-mode
-  (markdown-mode's link keymap and help-echo): `RET`, mouse-1 or mouse-2
-  open the URL in the browser, and `RET` on a link doesn't toggle the
-  message. They go through `my/mail-follow-link`, not markdown-mode's
-  command: only `http` and `https` links open, anything else (`mailto:`,
-  `javascript:`, `cid:`, a relative link) is an error; `mailto` waits for
-  writing mail from Emacs (bead `dotfiles-9r9`). markdown-mode
+- **Links.** The text of a link is clickable as in markdown-view-mode (link
+  keymap and help-echo of markdown-mode). `RET`, mouse-1 or mouse-2 open the
+  URL in the browser, and `RET` on a link does not toggle the message. They
+  go through `my/mail-follow-link`, not through the command of
+  markdown-mode. Only `http` and `https` links open. Anything else
+  (`mailto:`, `javascript:`, `cid:`, a relative link) is an error. `mailto`
+  waits for writing mail from Emacs (bead `dotfiles-9r9`). markdown-mode
   would open a relative link or a mailto address as a local file, and
   `markdown-follow-link-functions` (`gm/markdown-open-externally`) could
-  hand it to macOS `open`; a link in mail is untrusted. A bare URL keeps
-  notmuch's own button (goto-address: `RET` and mouse-2 open it).
-- **Images are never shown or fetched.** `![alt](URL)` shows as its alt
-  text, a link to the image; an image without alt text shows nothing. A
-  linked image (`<a><img></a>`) shows as a link to the link's URL,
-  labelled with the image's alt text, else its title, else `image`; the
-  Lua filter does it, so pandoc writes a plain `[label](URL)`.
-- Quote folding (B5) runs on the styled text and works as before;
-  replies keep notmuch's indentation. Pandoc writes paragraphs on one
-  line (`--wrap=none`), so long lines need `visual-line-mode`.
+  hand it to macOS `open`. A link in mail is untrusted. A bare URL keeps the
+  own button of notmuch (goto-address: `RET` and mouse-2 open it).
+- **The reader never shows or fetches images.** `![alt](URL)` shows as its
+  alt text, a link to the image. An image without alt text shows nothing. A
+  linked image (`<a><img></a>`) shows as a link to the URL of the link. Its
+  label is the alt text of the image, else its title, else `image`. The Lua
+  filter does this, so pandoc writes a plain `[label](URL)`.
+- Quote folding (B5) runs on the styled text and works as before. Replies
+  keep the indentation of notmuch. pandoc writes paragraphs on one line
+  (`--wrap=none`), so long lines need `visual-line-mode`.
 - Nothing for `custom.el`. Tests: the B6 section of
   `test/mail/mail-test.el` (fixture `eml/markdown-styled-reply.eml`).
 
 ### Saved searches and thread reading (B7)
 
 - **`C-c m m`** opens the notmuch hello screen (`notmuch`). `C-x m`
-  (compose) and notmuch's own keys stay stock, except `SPC` in a thread
+  (compose) and the own keys of notmuch stay stock, except `SPC` in a thread
   (below).
 - The hello screen lists six saved searches with their message counts:
-  inbox and the five Gmail tabs, each limited to the inbox. A search
-  with no messages is hidden (notmuch's default,
-  `notmuch-show-empty-saved-searches` nil). In notmuch, `j` then the
-  search's key jumps straight to it (`j i` for the inbox; the key alone
-  does nothing). Value for B11 to put in custom.el:
+  inbox and the five Gmail tabs, each limited to the inbox. A search with no
+  messages is hidden (the notmuch default,
+  `notmuch-show-empty-saved-searches` nil). In notmuch, `j` then the key of
+  the search jumps straight to it (`j i` for the inbox; the key alone does
+  nothing). The searches are in `custom.el` (see "Settings in custom.el"
+  below).
 
-  ```elisp
-  (notmuch-saved-searches
-   '((:name "inbox" :query "tag:inbox" :key "i")
-     (:name "personal" :query "tag:inbox and tag:personal" :key "p")
-     (:name "updates" :query "tag:inbox and tag:updates" :key "u")
-     (:name "forums" :query "tag:inbox and tag:forums" :key "f")
-     (:name "promotions" :query "tag:inbox and tag:promotions" :key "o")
-     (:name "social" :query "tag:inbox and tag:social" :key "s")))
-  ```
-
-- Threads read with notmuch.el's defaults; no notmuch option is changed.
-  In a thread (`notmuch-show`), messages that match the search are open,
-  the others collapsed to one header line:
+- Threads read with the defaults of notmuch.el. No notmuch option is
+  changed. In a thread (`notmuch-show`), messages that match the search are
+  open, and the others are collapsed to one header line:
 
   | Key | Command |
   |---|---|
   | `n` / `p` | next / previous open message (skips collapsed ones) |
   | `N` / `P` | next / previous message, open or collapsed |
   | `M-n` / `M-p` | next / previous thread of the search |
-  | `SPC` / `DEL` | scroll down through the messages / back. `SPC` never archives: `mail.el` binds it to `notmuch-show-advance` instead of notmuch's `notmuch-show-advance-and-archive`, which archives the thread at its end |
+  | `SPC` / `DEL` | scroll down through the messages / back. `SPC` never archives: `mail.el` binds it to `notmuch-show-advance` instead of `notmuch-show-advance-and-archive` of notmuch, which archives the thread at its end |
   | `a` / `A` / `x` / `X` | archive (remove `inbox`, which lieer pushes to Gmail): message / thread / message then exit / thread then exit |
   | `RET` | open or collapse the message at point |
   | `r` / `R` | reply to sender / to all |
@@ -512,14 +520,14 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
   | `Z` | the thread as a tree (`notmuch-tree`) |
   | `q` | back to the search |
 
-  In a search, `RET` opens the thread, `M-RET` opens it as a tree, `n` /
+  In a search, `RET` opens the thread, `M-RET` opens it as a tree, and `n` /
   `p` move between threads.
 - **Unread**: stock notmuch. A message loses `unread` when point lands on
   it while it is open (after a command such as `n`, `N` or `SPC`).
-  Collapsed messages you pass over stay unread. lieer pushes the change
-  to Gmail at the next `gmi push`. To mark a message unread again,
-  `+ unread RET` on it; notmuch then leaves it alone while the thread
-  stays open.
+  Collapsed messages that you pass over stay unread. lieer pushes the change
+  to Gmail at the next `gmi push`. To mark a message unread again, press
+  `+ unread RET` on it. notmuch then leaves it alone while the thread stays
+  open.
 - Tests (synthetic deep and branching threads: point after `n`, `p`,
   `N`, `P`, `M-n`, `M-p`; collapsed messages stay unread; hello counts;
   tree order):
@@ -530,33 +538,53 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
 
 ### Fixture extractor (B8)
 
-When an HTML message renders badly, turn it into a test fixture with no
+When an HTML message renders badly, turn it into a test fixture that has no
 content in it (`mail-scrub.el`):
 
 - `M-x my/mail-scrub-message` in a notmuch-show buffer, on the bad
   message (or `M-x my/mail-scrub-file` on a saved `.html` file), writes a
   copy where every text node, URL and attribute value is filler of the
-  same shape (letters become `x`/`X`, digits `9`, spaces and punctuation
-  stay; URLs keep their scheme). It offers `test/mail/html/`
-  (`my/mail-scrub-directory`) and opens the file. **Read it before
-  committing it.**
+  same shape. Letters become `x`/`X`, digits become `9`, and spaces and
+  punctuation stay. URLs keep their scheme. The command offers
+  `test/mail/html/` (`my/mail-scrub-directory`) and opens the file. **Read
+  it before you commit it.**
 - What is kept: the tags in `my/mail-scrub-kept-tags` (other tags are
-  removed, their contents kept; `script`, `style`, `meta`, forms… go
-  with their contents, `my/mail-scrub-dropped-tags`); the attributes
-  `colspan`, `rowspan`, `role`, `width` with their values
+  removed and their contents kept; `script`, `style`, `meta`, forms… go
+  with their contents, see `my/mail-scrub-dropped-tags`); the attributes
+  `colspan`, `rowspan`, `role` and `width` with their values
   (`my/mail-scrub-kept-attributes`); `href`/`src` and `alt`/`title` as
   filler. All other attributes (`class`, `style`, `id`…) and comments
   are removed.
 - `M-x my/mail-scrub-render-file` shows an HTML file the way the reader
-  renders HTML mail, to check the scrubbed copy still shows the defect.
-  It uses the same converter as a message (`my/mail-html-to-markdown`).
-- Known limits: libxml repairs broken markup while parsing, so a defect
-  caused by malformed HTML may not survive; defects that come from CSS
-  (`style`, `class`, `<style>`) don't survive either.
+  renders HTML mail. Use it to check that the scrubbed copy still shows the
+  defect. It uses the same converter as a message
+  (`my/mail-html-to-markdown`).
+- Known limits: libxml repairs broken markup while it parses, so a defect
+  that malformed HTML causes may not survive. Defects that come from CSS
+  (`style`, `class`, `<style>`) do not survive either.
 - Tests: `emacs -Q --batch -l ~/dotfiles/emacs/test/mail/mail-scrub-test.el -f ert-run-tests-batch-and-exit`
-- For B11: the three commands need autoloads in `mail.el`, e.g.
-  `(autoload 'my/mail-scrub-message "mail-scrub" nil t)` (same for
-  `my/mail-scrub-file`, `my/mail-scrub-render-file`), with `emacs/` on
-  `load-path` or a full path. No Customize values needed.
+- `mail.el` autoloads the three commands from `mail-scrub.el`, which
+  loads the first time you run one. No Customize values are needed.
 
-### Settings in custom.el (B11)
+### Settings in custom.el
+
+The mail reader sets two Customize options in `custom.el`. Without them, a
+restart brings back the values of notmuch: its stock saved searches, and
+the plain part of a message that has both a plain part and an HTML part.
+
+```elisp
+'(notmuch-multipart/alternative-discouraged '("text/plain"))
+'(notmuch-saved-searches
+  '((:name "inbox" :query "tag:inbox" :key "i")
+    (:name "personal" :query "tag:inbox and tag:personal" :key "p")
+    (:name "updates" :query "tag:inbox and tag:updates" :key "u")
+    (:name "forums" :query "tag:inbox and tag:forums" :key "f")
+    (:name "promotions" :query "tag:inbox and tag:promotions" :key "o")
+    (:name "social" :query "tag:inbox and tag:social" :key "s")))
+```
+
+Known limits: the reader never shows or fetches images. Layout tables
+flatten to their cells. notmuch groups threads by `References` and
+`In-Reply-To` only, so its thread counts differ from those of Gmail.
+Opening a thread removes `unread`, and lieer pushes that to Gmail at the
+next push.

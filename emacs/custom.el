@@ -52,6 +52,14 @@
      "log.showSignature=false" "-c" "status.showUntrackedFiles=no") nil nil "Faster status in big repos: preload the index, skip signature checks and untracked files.")
  '(magit-section-initial-visibility-alist '((stashes . hide)))
  '(make-backup-files nil)
+ '(notmuch-multipart/alternative-discouraged '("text/plain") nil nil "Show the HTML part of a message with both, never the plain part.")
+ '(notmuch-saved-searches
+   '((:name "inbox" :query "tag:inbox" :key "i")
+     (:name "personal" :query "tag:inbox and tag:personal" :key "p")
+     (:name "updates" :query "tag:inbox and tag:updates" :key "u")
+     (:name "forums" :query "tag:inbox and tag:forums" :key "f")
+     (:name "promotions" :query "tag:inbox and tag:promotions" :key "o")
+     (:name "social" :query "tag:inbox and tag:social" :key "s")))
  '(ns-command-modifier 'meta)
  '(package-vc-selected-packages
    '((hunk-notes :url "https://github.com/ArthurHeymans/emacs-hunk-notes")

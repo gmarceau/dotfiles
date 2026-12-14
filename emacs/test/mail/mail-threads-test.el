@@ -49,7 +49,7 @@
     (:name "forums" :query "tag:inbox and tag:forums" :key "f")
     (:name "promotions" :query "tag:inbox and tag:promotions" :key "o")
     (:name "social" :query "tag:inbox and tag:social" :key "s"))
-  "The value README.md records for `notmuch-saved-searches' (B11 writes it).")
+  "The value of `notmuch-saved-searches' in custom.el (README.md has it too).")
 
 (defun my/mail-threads-test-chain (prefix n day subject)
   "Return N messages PREFIX1..PREFIXn@example.com, each replying to the last.
