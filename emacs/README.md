@@ -550,6 +550,18 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
   buttons out in columns, read top to bottom, then left to right.
 - **Order**: newest first in every list (`notmuch-search-oldest-first`
   nil), as in Gmail. Inside a thread, messages stay oldest first.
+- **By sender**: after Forums, three more entries repeat Primary, Updates and
+  Forums as **Primary / Updates / Forums (by sender)**. notmuch can only sort
+  by date, so `mail.el` sorts the threads itself: groups in alphabetical
+  order of the sender's display name (a thread's first matching author),
+  newest first within a group. Use them to act on all the mail of one
+  newsletter: find its group, then `*` (tag every thread in the buffer) or
+  `k d` on a region. The buffer stays empty until the search ends, then
+  appears complete; `g` and `G` keep point on the same thread. An entry is
+  "by sender" when its saved-search name ends in ` (by sender)`; its query
+  is wrapped in parentheses, so it does not share a buffer with the plain
+  entry. Names only, not addresses or domains: two senders with one name
+  merge into a group.
 - **Keys**: from any notmuch screen, `j` then the key opens the entry
   (`j i` for the Inbox). The key alone does nothing. `t` searches by tag,
   with completion over all tags (stock notmuch). Use it for labels.

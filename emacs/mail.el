@@ -69,6 +69,99 @@ or set `my/mail-notmuch-lisp-directory'"
 (with-eval-after-load 'notmuch-show
   (keymap-set notmuch-show-mode-map "SPC" #'notmuch-show-advance))
 
+;;; Searches sorted by sender
+
+;; notmuch can only sort by date.  A saved search whose name ends in
+;; "(by sender)" lists its threads grouped by sender instead: the groups
+;; in alphabetical order, the threads of one sender in the order notmuch
+;; gave (newest first).  The sender of a thread is its first matching
+;; author, by display name.
+;;
+;; While such a search runs, `my/mail-search-hold-output' keeps the
+;; output of notmuch.  When the process exits,
+;; `my/mail-search-insert-sorted' sorts it and hands the threads to
+;; notmuch's own `notmuch-search-append-result'.  The buffer is empty
+;; until then, then complete and in order, so it never shows a
+;; half-sorted list, and the refresh keys (g, G) find the thread they
+;; target as in any other search.
+;;
+;; The query of such a saved search must differ from the query of the
+;; plain one, or both would share a buffer: custom.el wraps it in
+;; parentheses.
+(defconst my/mail-by-sender-suffix " (by sender)"
+  "The end of the name of a saved search that groups threads by sender.")
+
+(defvar notmuch-saved-searches)
+(defvar notmuch-search-query-string)
+(defvar notmuch-hl-line)
+(declare-function notmuch-saved-search-get "notmuch-hello")
+(declare-function notmuch-search-append-result "notmuch")
+(declare-function notmuch-search-process-filter "notmuch")
+(declare-function notmuch-hl-line-mode "notmuch")
+(declare-function notmuch--search-hook-wrapper "notmuch")
+
+(defvar my/mail--passing-output nil
+  "Non-nil while output of notmuch goes through unsorted.")
+
+(defun my/mail-by-sender-search-p ()
+  "Non-nil in a search buffer for a saved search \"... (by sender)\"."
+  (seq-some (lambda (search)
+              (and (equal (notmuch-saved-search-get search :query)
+                          notmuch-search-query-string)
+                   (string-suffix-p my/mail-by-sender-suffix
+                                    (notmuch-saved-search-get search :name))))
+            notmuch-saved-searches))
+
+(defun my/mail-result-sender (result)
+  "The sender of the thread RESULT, for sorting: its first matching author.
+RESULT is a plist of notmuch.  Its :authors is \"a, b | c\": matching
+authors, then the others."
+  (downcase
+   (string-trim
+    (car (split-string (car (split-string (plist-get result :authors) "|"))
+                       ",")))))
+
+(defun my/mail-search-hold-output (filter proc string)
+  "Around `notmuch-search-process-filter': keep STRING of a sorted search.
+Call FILTER with PROC and STRING for any other search."
+  (let ((buffer (process-buffer proc)))
+    (if (and (not my/mail--passing-output)
+             (buffer-live-p buffer)
+             (with-current-buffer buffer (my/mail-by-sender-search-p)))
+        (process-put proc 'my/mail-held
+                     (cons string (process-get proc 'my/mail-held)))
+      (funcall filter proc string))))
+
+(defun my/mail-search-insert-sorted (proc _msg)
+  "Before `notmuch-search-process-sentinel': insert the held output of PROC.
+Threads go in sorted by sender (see above).  If notmuch failed, the
+output goes through `notmuch-search-process-filter' unsorted, so the
+error shows as usual.  If the process was killed, the output is dropped."
+  (when-let* ((chunks (process-get proc 'my/mail-held))
+              (buffer (process-buffer proc))
+              ((buffer-live-p buffer)))
+    (process-put proc 'my/mail-held nil)
+    (let ((text (apply #'concat (reverse chunks))))
+      (pcase (process-status proc)
+        ('exit
+         (if (/= 0 (process-exit-status proc))
+             (let ((my/mail--passing-output t))
+               (notmuch-search-process-filter proc text))
+           (let ((results (and (not (string-blank-p text)) (read text))))
+             (with-current-buffer buffer
+               (let ((inhibit-read-only t))
+                 (dolist (result (sort results :key #'my/mail-result-sender
+                                       :lessp #'string-lessp))
+                   (notmuch-search-append-result result)))
+               (when notmuch-hl-line (notmuch-hl-line-mode))
+               (notmuch--search-hook-wrapper)))))))))
+
+(with-eval-after-load 'notmuch
+  (advice-add 'notmuch-search-process-filter :around
+              #'my/mail-search-hold-output)
+  (advice-add 'notmuch-search-process-sentinel :before
+              #'my/mail-search-insert-sorted))
+
 ;;; HTML mail as Markdown
 
 ;; In a notmuch-show buffer, `my/mail-show-setup' sets

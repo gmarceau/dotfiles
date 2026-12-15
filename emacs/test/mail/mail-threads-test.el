@@ -384,4 +384,91 @@ collapsed: n and p skip it, N and P stop on it, and it stays unread."
     (notmuch-tree-next-message)
     (should (equal (notmuch-tree-get-message-id t) "r1@example.com"))))
 
+;;;; Searches sorted by sender
+
+(defun my/mail-threads-test-by-sender-messages ()
+  "Five lone messages, one thread each: Amy a1 a2, Bob b1, Zed z1 z2.
+Dated so that date order (z1 a1 b1 z2 a2) differs from sender order."
+  (cl-loop for (from-name from-addr id day) in
+           '(("Zed" "zed@example.com" "z1" 1) ("Amy" "amy@example.com" "a1" 3)
+             ("Bob" "bob@example.com" "b1" 4) ("Zed" "zed@example.com" "z2" 5)
+             ("Amy" "amy@example.com" "a2" 6))
+           collect (my/mail-test-message
+                    :from (format "%s <%s>" from-name from-addr)
+                    :subject id
+                    :message-id (concat id "@example.com")
+                    :date (format "Mon, %02d Dec 2026 09:00:00 +0000" day)
+                    :body (format "Body of %s.\n" id))))
+
+(defun my/mail-threads-test-subjects ()
+  "The subjects of the threads of the search buffer, top to bottom."
+  (save-excursion
+    (goto-char (point-min))
+    (cl-loop while (notmuch-search-find-thread-id)
+             collect (plist-get (get-text-property (point) 'notmuch-search-result)
+                                :subject)
+             do (forward-line 1))))
+
+(defmacro my/mail-threads-test-with-by-sender (&rest body)
+  "Run BODY on the five-message fixture, tagged test, with two saved searches.
+\"Mail (by sender)\" has the query (tag:test); \"Mail\" has tag:test."
+  (declare (indent 0))
+  `(my/mail-test-with-notmuch (my/mail-threads-test-by-sender-messages)
+     (my/mail-test-notmuch "tag" "+test" "--" "*")
+     (require 'notmuch)
+     (let ((notmuch-saved-searches
+            '((:name "Mail (by sender)" :query "(tag:test)")
+              (:name "Mail" :query "tag:test")))
+           (notmuch-search-oldest-first nil))
+       ,@body)))
+
+(ert-deftest my/mail-threads-by-sender-groups-threads ()
+  "A (by sender) search groups threads by sender, newest first within one.
+The plain search of the same threads stays in date order."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-threads-test-with-by-sender
+    (notmuch-search "tag:test")
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects)
+                   '("a2" "z2" "b1" "a1" "z1")))
+    (notmuch-search "(tag:test)")
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects)
+                   '("a2" "a1" "b1" "z2" "z1")))
+    (goto-char (point-max))
+    (should (search-backward "End of search results." nil t))))
+
+(ert-deftest my/mail-threads-by-sender-refresh-keeps-thread ()
+  "Refreshing a (by sender) search keeps the order and point on its thread."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-threads-test-with-by-sender
+    (notmuch-search "(tag:test)")
+    (my/mail-threads-test-wait)
+    (goto-char (point-min))
+    (forward-line 2)
+    (should (equal (plist-get (get-text-property (point) 'notmuch-search-result)
+                              :subject)
+                   "b1"))
+    (let ((buffer (current-buffer)))
+      (notmuch-refresh-this-buffer)
+      (my/mail-threads-test-wait)
+      (should (eq (current-buffer) buffer))
+      (should (equal (my/mail-threads-test-subjects)
+                     '("a2" "a1" "b1" "z2" "z1")))
+      (should (equal (plist-get (get-text-property (point) 'notmuch-search-result)
+                                :subject)
+                     "b1")))))
+
+(ert-deftest my/mail-threads-by-sender-empty-search ()
+  "A (by sender) search with no results ends cleanly."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-threads-test-with-by-sender
+    (let ((notmuch-saved-searches
+           '((:name "None (by sender)" :query "(tag:nothing)"))))
+      (notmuch-search "(tag:nothing)")
+      (my/mail-threads-test-wait)
+      (should (equal (my/mail-threads-test-subjects) nil))
+      (should (save-excursion (goto-char (point-min))
+                              (search-forward "End of search results." nil t))))))
+
 ;;; mail-threads-test.el ends here
