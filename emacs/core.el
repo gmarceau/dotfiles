@@ -120,27 +120,8 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (setq shell-command-switch "-c") ;; removing "-i" otherwise zsh complain that the terminal is not interactive
 
 
-;; Save the buffers and window layout every 30 minutes and at quit, so
-;; M-x desktop-read can bring them back after a crash (which skips
-;; `kill-emacs-hook').  `desktop-save-mode' stays off: nothing is restored
-;; at startup.
-(use-package desktop
-  :ensure nil
-  :init
-  (defun my/desktop-autosave ()
-    "Save the desktop to `user-emacs-directory' without asking anything."
-    (unless noninteractive
-      (with-demoted-errors "my/desktop-autosave: %S"
-        (require 'desktop)
-        ;; Until desktop-read runs, `desktop-save' asks "Overwrite this
-        ;; desktop file?"; from a timer that blocks Emacs, so answer yes.
-        ;; RELEASE (t) leaves no lock for `desktop-read' to ask about.
-        (cl-letf (((symbol-function 'yes-or-no-p) #'always))
-          (desktop-save user-emacs-directory t)))))
-
-  (add-hook 'kill-emacs-hook #'my/desktop-autosave)
-  (unless noninteractive
-    (run-with-timer 1800 1800 #'my/desktop-autosave)))
+;; The layout autosave (desktop.el) lives in bagatelle-eca-restore,
+;; loaded from agents.el.
 
 ;; Strip trailing whitespace only on lines I edited, so saving a file in
 ;; someone else's repo doesn't turn into a whole-file whitespace diff.

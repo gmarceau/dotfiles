@@ -56,11 +56,13 @@
   ;; Override only the process-kill step.
   (advice-add 'eca-process-stop :override #'my-eca--graceful-process-stop))
 
-;; Snapshot open chats while ECA runs; reopen them after a crash, either with
-;; M-x my/eca-restore-open-chats or as part of M-x desktop-read.
-(load "~/dotfiles/emacs/eca-restore.el" nil t)
-(with-eval-after-load 'eca (my/eca-snapshot-enable))
-(add-hook 'desktop-after-read-hook #'my/eca-restore-open-chats)
+;; Save the layout (desktop.el, every 30 minutes and at quit) and the open
+;; ECA chats while Emacs runs; M-x desktop-read brings both back after a
+;; crash.  Loading the package sets it all up.
+(use-package bagatelle-eca-restore
+  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--desktop-read-eca"
+       :rev :newest)
+  :demand t)
 
 ;; Defined below once eca-chat loads; this lets C-c e e load it.
 (autoload 'eca-chat-add-region-to-user-prompt "eca-chat" nil t)
