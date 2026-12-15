@@ -309,15 +309,15 @@ proceed."
 (keymap-global-set "M-<delete>" #'kill-word)
 (keymap-global-set "C-S-k" #'kill-whole-line)
 (keymap-global-set "C-x n i" #'narrow-to-region-indirect)
-(keymap-global-unset "C-<wheel-up>")
-(keymap-global-unset "C-<wheel-down>")
 
-(keymap-global-set "M-s-<right>" #'next-buffer)
-(keymap-global-set "M-s-<left>" #'previous-buffer)
-(keymap-global-set "s-Z" #'undo-redo)
-(keymap-global-unset "s-q")
-(keymap-global-unset "s-w")
-(keymap-global-set "C-x <down>" #'bury-buffer)
+;; macOS Cmd (Super) keys, C-x <down>, no C-<wheel> zoom, the C-x w
+;; <arrow> windmove repeat map, the text-scale repeat map (C-c - / C-c =
+;; below) and trackpad scrolling.  Set up on load.
+;; :branch points at the unmerged import branch; drop it once merged.
+(use-package bagatelle-macos
+  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove"
+       :branch "initial-import" :rev :newest)
+  :demand t)
 
 
 (defvar-keymap fzf-map
@@ -368,28 +368,6 @@ proceed."
   "e #" #'eca-chat-add-filepath-to-user-prompt  ; # = anchor, as in a URL: points, agent reads it
   "<f3>" #'eca-workspaces)
 (keymap-global-set "C-c" personal-map)
-
-;; After C-c - or C-c =, keep tapping - / = to scale further (repeat-mode).
-(defvar-keymap my/text-scale-repeat-map
-  :repeat t
-  "-" #'text-scale-decrease
-  "=" #'text-scale-increase)
-
-;; C-x w <arrow> moves to the window in that direction, C-x w S-<arrow> swaps
-;; buffers with it.  Keep tapping arrows to repeat (repeat-mode).
-(defvar-keymap my/windmove-map
-  :repeat t
-  "<left>" #'windmove-left
-  "<right>" #'windmove-right
-  "<up>" #'windmove-up
-  "<down>" #'windmove-down
-  "S-<left>" #'windmove-swap-states-left
-  "S-<right>" #'windmove-swap-states-right
-  "S-<up>" #'windmove-swap-states-up
-  "S-<down>" #'windmove-swap-states-down)
-(let ((window-map (keymap-lookup nil "C-x w")))
-  (map-keymap (lambda (event command) (define-key window-map (vector event) command))
-              my/windmove-map))
 
                                         ;(define-key ghostel-mode-map "l", 'ghostel-clear)
 

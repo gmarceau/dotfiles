@@ -89,7 +89,6 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 
 (setq inhibit-startup-screen t)
 (setq mouse-wheel-scroll-amount '(1 ((shift) . 1)))
-(setq mouse-wheel-progressive-speed nil)
 (defalias 'yes-or-no-p 'y-or-n-p)
 (setq ring-bell-function #'ignore)
 ;; (global-linum-mode t)
