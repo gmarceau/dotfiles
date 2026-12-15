@@ -8,7 +8,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `early-init.el` | Runs before packages and the first frame: no toolbar, Menlo 18, package archives, silent native-comp |
 | `core.el` | Package machinery, defaults, layout autosave (desktop.el). Loads the files below |
 | `editing.el` | Editing and navigation commands, editing and UI settings, global keys, the `C-c` personal map |
-| `review.el` | Review of agent-generated changes: diff-hl, hunk-notes, their keys |
+| `review.el` | Review of agent-generated changes: installs hunk-notes and [bagatelle-review](https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes), sets the diff-hl colors and the `C-c ,` key |
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
@@ -332,6 +332,18 @@ marks the changed lines with fringe bars in the file itself. `hunk-notes`
 lets you annotate the diff, magit's included, with inline comments. One
 command hands all comments to the agent as a single Markdown prompt in its
 chat (ECA by default).
+
+The code lives in its own package, `bagatelle-review`, in
+[gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes](https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes)
+(its README documents every command and option; its tests run there).
+It is a tuning on top of Arthur Heymans'
+[hunk-notes](https://github.com/ArthurHeymans/emacs-hunk-notes) and
+diff-hl, not a fork. `review.el` installs both with `:vc` and keeps only
+this config's own choices: the colors of the fringe bars and the `C-c ,`
+binding in the personal map. The hunk-notes options (auto-enable in diff
+buffers, ECA as the default agent, comment faces) stay in `custom.el`.
+Until the package's `initial-import` branch is merged into its main,
+`review.el` installs from that branch.
 
 ### Entry points
 
