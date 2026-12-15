@@ -217,10 +217,10 @@ revision, range or working-copy metadata."
 ;; rendering every diff through the hidden " *diff-hl-diff*" scratch
 ;; buffer, whose diff-mode call re-runs on each refresh.  A major-mode
 ;; re-run switches hunk-notes-mode off, so diff-mode-hook re-arms its
-;; auto-enable there: 55 of the 59 auto-enables in the 2026-11-30
-;; evening freeze trace were in that buffer, each toggling the minor
-;; mode, loading review storage and printing the "Hunk notes enabled
-;; (auto)" hint for a buffer nobody visits.  Gate the enable instead:
+;; auto-enable there: nearly every auto-enable happened in that buffer,
+;; each toggling the minor mode, loading review storage and printing
+;; the "Hunk notes enabled (auto)" hint for a buffer nobody visits.
+;; Gate the enable instead:
 ;; skip just that constant name.  Not a general leading-space rule —
 ;; diff-hl's " *diff-hl-stage*" is popped for the user to edit, and the
 ;; magit and vc diff buffers stay annotatable as before.

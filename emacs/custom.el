@@ -115,6 +115,7 @@
      ("flagged" (propertize tag 'face 'notmuch-tag-flagged)
       (notmuch-tag-format-image-data tag (notmuch-tag-star-icon)))) nil nil "Hide system tags and Gmail tabs, as Gmail does; show labels.  flagged stays a star (the notmuch default).")
  '(ns-command-modifier 'super)
+ '(olivetti-body-width 140)
  '(package-vc-selected-packages
    '((hunk-notes :url "https://github.com/ArthurHeymans/emacs-hunk-notes")
      (monet :url "https://github.com/stevemolitor/monet")
