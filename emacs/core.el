@@ -162,7 +162,19 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (load "~/dotfiles/emacs/dev-tools.el" nil t)
 (load "~/dotfiles/emacs/treesit-lsp.el" nil t)
 (load "~/dotfiles/emacs/agents.el" nil t)
-(load "~/dotfiles/emacs/mail.el" nil t)
+;; Mail: notmuch + lieer + pandoc, from its own repo (README.md, "Mail").
+;; My settings (sending through lieer, saved searches, colors) are in
+;; custom.el.
+(defvar personal-map)                   ; from editing.el, loaded first
+(declare-function notmuch "notmuch")
+(use-package bagatelle-notmuch
+  ;; :branch until initial-import is merged into the repo's main; then
+  ;; drop it.
+  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
+       :branch "initial-import" :rev :newest)
+  :demand t
+  :config
+  (keymap-set personal-map "m m" #'notmuch))
 
 (dolist (init (file-expand-wildcards "~/dotfiles/*/init.el"))
   (load (file-name-sans-extension init) nil t))

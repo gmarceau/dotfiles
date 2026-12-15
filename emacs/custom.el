@@ -107,7 +107,7 @@
      (:name "Updates (by sender)" :query "(tag:inbox and tag:updates)"
             :count-query "tag:inbox and tag:updates and tag:unread")
      (:name "Forums (by sender)" :query "(tag:inbox and tag:forums)"
-            :count-query "tag:inbox and tag:forums and tag:unread")) nil nil "Gmail's sidebar, in its order.  Counts are unread messages, except Drafts (all).  Inbox is Gmail's Primary tab.  The three (by sender) entries repeat Primary, Updates and Forums with threads grouped by sender (see mail.el); their queries are wrapped in parentheses so they do not share a buffer with the plain ones.")
+            :count-query "tag:inbox and tag:forums and tag:unread")) nil nil "Gmail's sidebar, in its order.  Counts are unread messages, except Drafts (all).  Inbox is Gmail's Primary tab.  The three (by sender) entries repeat Primary, Updates and Forums with threads grouped by sender (bagatelle-notmuch); their queries are wrapped in parentheses so they do not share a buffer with the plain ones.")
  '(notmuch-search-oldest-first nil nil nil "Newest first, as in Gmail.  Messages inside a thread stay oldest first.")
  '(notmuch-show-empty-saved-searches t nil nil "Keep searches with no unread messages on the hello screen.")
  '(notmuch-tag-formats
