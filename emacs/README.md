@@ -6,7 +6,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | File | What's in it |
 |---|---|
 | `early-init.el` | Runs before packages and the first frame: no toolbar, Menlo 18, package archives, silent native-comp |
-| `core.el` | Package machinery, defaults, perspective. Loads the files below |
+| `core.el` | Package machinery, defaults, layout autosave (desktop.el). Loads the files below |
 | `editing.el` | Editing and navigation commands, editing and UI settings, global keys, the `C-c` personal map |
 | `review.el` | Review of agent-generated changes: diff-hl, hunk-notes, their keys |
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
@@ -59,9 +59,9 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 - **Compilation colours** apply only to new output, so long builds stay fast.
 - **The command key** is Meta, as before. A dead line that said Control is
   removed.
-- **Quitting saves perspectives.** On quit, `persp-mode` turns on if needed
-  and Emacs saves the window and buffer layout to `~/.emacs.perspective`.
-  Restore the last session with `M-x persp-state-load`.
+- **The layout is saved every 30 minutes and on quit**, with desktop.el.
+  Restore it with `M-x desktop-read`; see "Recovering the layout after
+  Emacs dies". (This replaced perspective, which is uninstalled.)
 - **`C-x p g` (`project-find-regexp`) and `dired-do-find-regexp` search with ag**
   instead of grep (custom `xref-search-program` entry in `editing.el`).
   Two differences from grep. Use `\b` for word boundaries (`\<` and `\>`
@@ -296,6 +296,34 @@ changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-chan
 | `s-M` | manual-entry | `s-C` | color panel |
 | `s-y` | ns-paste-secondary | `C-s-SPC` | character palette |
 | `s-q` / `s-w` | unbound (mine): quit Emacs and delete-frame were too easy to hit | `M-s-<left>/<right>` | previous/next buffer (mine) |
+
+## Recovering the layout after Emacs dies
+
+`core.el` saves the buffers and window layout with desktop.el to
+`~/.emacs.d/.emacs.desktop` every 30 minutes and at quit; a crash skips
+`kill-emacs-hook`, hence the timer. `desktop-save-mode` stays off, so nothing
+is restored at startup: run `M-x desktop-read`. The save never prompts
+and always overwrites, so restore within 30 minutes of restarting.
+
+## Recovering ECA chats after Emacs dies
+
+`eca-restore.el` (loaded from `agents.el`) writes the open ECA chats, per
+workspace, to `~/.emacs.d/eca-open-chats.eld` every 60 s and whenever a
+session starts or stops. It writes while Emacs runs because a force quit skips
+`kill-emacs-hook`. It writes nothing when no chat is open, and the first write
+of a new Emacs moves the earlier file to `eca-open-chats.prev.eld`.
+
+After a restart, `M-x my/eca-restore-open-chats` starts each workspace's
+session and reopens its chats one by one, asynchronously.
+`M-x desktop-read` runs it too, so restoring the layout brings the
+chats back. It never runs at startup: a chat that was mid-tool-call when Emacs died
+could jam it again.
+
+Tests:
+
+```sh
+emacs -Q --batch -l ~/dotfiles/emacs/test/eca/eca-restore-test.el -f ert-run-tests-batch-and-exit
+```
 
 ## Reviewing agent-generated changes
 

@@ -56,6 +56,12 @@
   ;; Override only the process-kill step.
   (advice-add 'eca-process-stop :override #'my-eca--graceful-process-stop))
 
+;; Snapshot open chats while ECA runs; reopen them after a crash, either with
+;; M-x my/eca-restore-open-chats or as part of M-x desktop-read.
+(load "~/dotfiles/emacs/eca-restore.el" nil t)
+(with-eval-after-load 'eca (my/eca-snapshot-enable))
+(add-hook 'desktop-after-read-hook #'my/eca-restore-open-chats)
+
 ;; Defined below once eca-chat loads; this lets C-c e e load it.
 (autoload 'eca-chat-add-region-to-user-prompt "eca-chat" nil t)
 
