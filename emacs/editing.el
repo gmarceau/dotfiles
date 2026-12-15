@@ -391,8 +391,6 @@ proceed."
   (map-keymap (lambda (event command) (define-key window-map (vector event) command))
               my/windmove-map))
 
-                                        ;(define-key ghostel-mode-map "l", 'ghostel-clear)
-
 (defun indent-riffle (arg)
   "Indent the current line and move to the next one, ARG times."
   (interactive "p")

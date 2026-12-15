@@ -12,7 +12,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
-| `agents.el` | Claude Code, ECA |
+| `agents.el` | ECA |
 | `mail.el` | Reading mail with notmuch (see [Mail](#mail)) |
 | `custom.el` | Owned by Customize (`custom-file`, loaded first): every user option, theme, default face and safe local variable. Edit with `M-x customize-variable`. Do not use `setopt` or `use-package :custom` in the other files, because Customize would write them back as duplicates |
 
@@ -27,7 +27,6 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `C-c C-p` in Python ran `run-python` | Runs `compile`, as in every other mode. Start a REPL with `M-x run-python`. `C-c C-z` switches to it |
 | `C-z` (GUI) macro: TAB then down | Same, now a command: `C-u 5 C-z` indents 5 lines |
 | `C-c l` `font-lock-fontify-buffer` | **Unbound.** Font-lock keeps up on its own now. In LSP buffers `C-c l` is the LSP prefix |
-| `C-c c` Claude Code prefix (shadowed `calculator`) | `C-c c` is `calculator` again. Claude Code moved to **`C-c k`** |
 | `C-c <tab>` set tab width (GUI only) | `C-c TAB`: same command, now also in terminal Emacs |
 | `M-'` symbol search | Same behaviour (jumps to the next occurrence and wraps) |
 | `M-j` ace-jump-word-mode | `avy-goto-word-1`, with the same feel: type the first character of the word, then the label. Labels are home-row keys. `C-u M-j` limits the jump to the current window (ace-jump ignored `C-u` here). ace-jump-mode has had no updates since 2013 |
@@ -92,7 +91,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `M-x find-file-in-project` | Removed. Use `C-c f z f` (fzf) |
 | `C-c p` projectile prefix, `<f4>` projectile-ag | Removed with projectile. `<f4>` is back to the Emacs default (end/call keyboard macro). Use `C-c f z f` (fzf) and `C-c f a` (ag) |
 | `M-x swiper` | Removed. Use `C-s` or `M-'` |
-| `M-x multi-term` | Removed. Use ghostel |
+| `M-x multi-term` | Removed. Use the built-in `M-x ansi-term` or `M-x eshell` |
 | `M-x nodejs-repl`, `M-x pylint`, elpy, aider, paredit, smartparens, origami | Removed |
 | `C-c n`, `<f8>`, `S-<f8>` | Now work right after startup (they did nothing until flycheck or ECA had loaded) |
 | Other removed packages | groovy-mode, bazel, typescript-mode (typescript-ts-mode replaces it), tree-sitter + tree-sitter-langs (the built-in treesit replaces them), flymake-shellcheck (flycheck has shellcheck), flx-ido, corfu, prettier.el (apheleia runs Prettier), elmacro, xterm-color, smartrep, fill-column-indicator, smooth-scrolling, the ELPA which-key (built in, still off), monokai and solarized themes |
@@ -234,7 +233,7 @@ To test a real startup in batch mode, run `emacs --batch -u $USER --eval '…'`
 | `C-c r` | revert buffer, no questions | `C-c t` | auto-revert-tail-mode |
 | `C-c v` | view-mode | | |
 | `C-c y` | flyspell buffer | `C-c 0` | insert console log line |
-| `C-c h` / `C-c C-h` | highlight phrase / regexp | `C-c k` | Claude Code prefix |
+| `C-c h` / `C-c C-h` | highlight phrase / regexp | | |
 | `C-c ,` | hunk-notes review entry points (`w`/`u`/`i`/`h`/`r`/`m`; more on `o`) | `C-c C-p` | compile |
 | `C-c -` / `C-c =` | text scale down / up | `C-c TAB` | set tab width (prefix arg) |
 | `C-c <up>` / `C-c <down>` | up-list (pushes) / pop back | | |

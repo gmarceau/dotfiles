@@ -1,34 +1,4 @@
-;;; agents.el --- AI coding agents: Claude Code, ECA  -*- lexical-binding: t -*-
-
-(use-package monet
-  :vc (:url "https://github.com/stevemolitor/monet" :rev :newest))
-
-;; install claude-code.el
-(use-package claude-code :ensure t
-  :vc (:url "https://github.com/stevemolitor/claude-code.el" :rev :newest)
-  :config
-  ;; optional IDE integration with Monet
-  (add-hook 'claude-code-process-environment-functions #'monet-start-server-function)
-  (monet-mode 1)
-
-  (claude-code-mode)
-  :bind-keymap ("C-c k" . claude-code-command-map)
-
-  ;; Optionally define a repeat map so that "M" will cycle thru Claude auto-accept/plan/confirm modes after invoking claude-code-cycle-mode / C-c M.
-  :bind
-  (:repeat-map my-claude-code-map ("M" . claude-code-cycle-mode)))
-(use-package ghostel :defer t)
-(setq claude-code-terminal-backend 'ghostel)
-
-(defun osx-claude-notify (title message)
-  "Display a macOS notification with sound."
-  (call-process "osascript" nil nil nil
-                "-e" (format "display notification \"%s\" with title \"%s\" sound name \"Glass\""
-                             message title)))
-
-(setq claude-code-notification-function #'osx-claude-notify)
-(setq claude-code-optimize-window-resize nil)
-
+;;; agents.el --- AI coding agents: ECA  -*- lexical-binding: t -*-
 
 (use-package eca
   :defer t

@@ -117,9 +117,7 @@
  '(ns-command-modifier 'super)
  '(olivetti-body-width 140)
  '(package-vc-selected-packages
-   '((hunk-notes :url "https://github.com/ArthurHeymans/emacs-hunk-notes")
-     (monet :url "https://github.com/stevemolitor/monet")
-     (claude-code :url "https://github.com/stevemolitor/claude-code.el")))
+   '((hunk-notes :url "https://github.com/ArthurHeymans/emacs-hunk-notes")))
  '(persp-state-default-file "~/.emacs.perspective")
  '(persp-suppress-no-prefix-key-warning t)
  '(pixel-scroll-precision-mode t)
