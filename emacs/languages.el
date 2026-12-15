@@ -5,6 +5,7 @@
 (use-package csv-mode :defer t)
 (use-package go-mode :defer t)
 (use-package json-mode :defer t)
+(use-package racket-mode :defer t)
 (use-package rust-mode :defer t)
 (use-package terraform-mode :defer t)
 (use-package yaml-mode :defer t)

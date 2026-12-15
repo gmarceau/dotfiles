@@ -192,6 +192,9 @@ proceed."
 ;;; Packages for the commands bound below
 
 (use-package avy :defer t)
+;; Used by the ECA chat hook (agents.el) and the mail hooks (mail.el).
+;; Without this declaration `package-autoremove' deletes it.
+(use-package olivetti :defer t)
 (use-package expand-region :defer t)
 
 ;; Point on the opening backtick of `name` expands like point on its first
