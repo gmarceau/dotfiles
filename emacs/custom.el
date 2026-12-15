@@ -26,6 +26,7 @@
  '(eca-send-process-id t)
  '(eca-worktree-mode 'isolated)
  '(ediff-window-setup-function 'ediff-setup-windows-plain)
+ '(electric-pair-preserve-balance nil)
  '(exec-path-from-shell-arguments '("-l"))
  '(ffap-file-name-with-spaces 1)
  '(fill-column 80)
@@ -59,33 +60,46 @@
  '(notmuch-fcc-dirs nil)
  '(notmuch-hello-sections
    '(notmuch-hello-insert-header notmuch-hello-insert-saved-searches
-     (notmuch-hello-insert-searches "Labels"
-      (("CHAOC" . "tag:CHAOC")
-       ("cold-outreach" . "tag:cold-outreach")
-       ("main" . "tag:main")
-       ("marketing" . "tag:marketing")
-       ("newsletter" . "tag:newsletter")
-       ("paton-family" . "tag:paton-family")
-       ("transaction" . "tag:transaction"))
-      :filter-count "tag:unread" :show-empty-searches t)
-     notmuch-hello-insert-search notmuch-hello-insert-recent-searches
-     notmuch-hello-insert-alltags notmuch-hello-insert-footer) nil nil "The stock sections, plus a Labels section after the saved searches, as in Gmail's sidebar.  Counts are unread messages.")
+                                 (notmuch-hello-insert-searches "Labels"
+                                                                (("CHAOC"
+                                                                  . "tag:CHAOC")
+                                                                 ("cold-outreach"
+                                                                  . "tag:cold-outreach")
+                                                                 ("main"
+                                                                  . "tag:main")
+                                                                 ("marketing"
+                                                                  . "tag:marketing")
+                                                                 ("newsletter"
+                                                                  . "tag:newsletter")
+                                                                 ("paton-family"
+                                                                  . "tag:paton-family")
+                                                                 ("transaction"
+                                                                  . "tag:transaction"))
+                                                                :filter-count
+                                                                "tag:unread"
+                                                                :show-empty-searches
+                                                                t)
+                                 notmuch-hello-insert-search
+                                 notmuch-hello-insert-recent-searches
+                                 notmuch-hello-insert-alltags
+                                 notmuch-hello-insert-footer) nil nil "The stock sections, plus a Labels section after the saved searches, as in Gmail's sidebar.  Counts are unread messages.")
  '(notmuch-mua-send-hook '(notmuch-mua-attachment-check))
  '(notmuch-multipart/alternative-discouraged '("text/plain") nil nil "Show the HTML part of a message with both, never the plain part.")
  '(notmuch-saved-searches
-   '((:name "Inbox" :query "tag:inbox and not tag:social and not tag:updates and not tag:forums and not tag:promotions" :key "i" :count-query "tag:inbox and not tag:social and not tag:updates and not tag:forums and not tag:promotions and tag:unread")
-     (:name "Inbox (all tabs)" :query "tag:inbox" :count-query "tag:inbox and tag:unread")
-     (:name "Starred" :query "tag:flagged" :key "s" :count-query "tag:flagged and tag:unread")
-     (:name "Important" :query "tag:important" :count-query "tag:important and tag:unread")
+   '((:name "Primary" :query
+            "tag:inbox and not tag:social and not tag:updates and not tag:forums and not tag:promotions"
+            :key [105] :count-query
+            "tag:inbox and not tag:social and not tag:updates and not tag:forums and not tag:promotions and tag:unread")
+     (:name "Inbox (all tabs)" :query "tag:inbox" :count-query "tag:inbox")
+     (:name "Starred" :query "tag:flagged" :key [115] :count-query
+            "tag:flagged and tag:unread")
      (:name "Sent" :query "tag:sent" :count-query "tag:sent and tag:unread")
      (:name "Drafts" :query "tag:draft")
-     (:name "All Mail" :query "*" :key "a" :count-query "tag:unread")
-     (:name "Social" :query "tag:inbox and tag:social" :key "c" :count-query "tag:inbox and tag:social and tag:unread")
-     (:name "Updates" :query "tag:inbox and tag:updates" :key "u" :count-query "tag:inbox and tag:updates and tag:unread")
-     (:name "Forums" :query "tag:inbox and tag:forums" :count-query "tag:inbox and tag:forums and tag:unread")
-     (:name "Promotions" :query "tag:inbox and tag:promotions" :count-query "tag:inbox and tag:promotions and tag:unread")
-     (:name "Spam" :query "tag:spam" :count-query "tag:spam and tag:unread")
-     (:name "Trash" :query "tag:trash" :count-query "tag:trash and tag:unread")) nil nil "Gmail's sidebar, in its order.  Counts are unread messages, except Drafts (all).  Inbox is Gmail's Primary tab.")
+     (:name "All Mail" :query "*" :key [97] :count-query "tag:unread")
+     (:name "Updates" :query "tag:inbox and tag:updates" :key [117] :count-query
+            "tag:inbox and tag:updates and tag:unread")
+     (:name "Forums" :query "tag:inbox and tag:forums" :count-query
+            "tag:inbox and tag:forums and tag:unread")) nil nil "Gmail's sidebar, in its order.  Counts are unread messages, except Drafts (all).  Inbox is Gmail's Primary tab.")
  '(notmuch-search-oldest-first nil nil nil "Newest first, as in Gmail.  Messages inside a thread stay oldest first.")
  '(notmuch-show-empty-saved-searches t nil nil "Keep searches with no unread messages on the hello screen.")
  '(notmuch-tag-formats
@@ -117,13 +131,13 @@
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
  '(default ((t (:inherit nil :extend nil :stipple nil :background "#161819" :foreground "#eeeeec" :inverse-video nil :box nil :strike-through nil :overline nil :underline nil :slant normal :weight regular :height 180 :width normal :foundry "nil" :family "Menlo"))))
+ '(hl-line ((t :inherit nil :background "#1c2b3d")) nil "A faint blue current line (only notmuch lists use hl-line).")
  '(hunk-notes-comment-face ((((class color) (min-colors 88)) :background "#d9ecff" :foreground "#222222" :extend t)))
  '(hunk-notes-comment-id-face ((((class color) (min-colors 88)) :background "#a9d1f5" :foreground "#111111" :weight bold :extend t)))
  '(hunk-notes-comment-line-face ((t :background "#a9d1f5" :extend t)))
- '(hl-line ((t :inherit nil :background "#243852")) nil "A faint blue current line (only notmuch lists use hl-line).")
  '(notmuch-message-summary-face ((t :background "#1f2225" :extend t)) nil "A soft bar for each message header in a thread.")
  '(notmuch-search-count ((t :foreground "#8a8f94")) nil "Grey, as Gmail's dates.")
  '(notmuch-search-date ((t :foreground "#8a8f94")) nil "Grey, as Gmail's dates.")
  '(notmuch-search-flagged-face ((t)) nil "Starred threads keep the normal colors; the star icon marks them.")
- '(notmuch-search-unread-face ((t :background "#3b4043" :extend t)) nil "Unread threads: the background of user prompts in ECA chat buffers (default lightened by eca-chat-expandable-block-bg-shift-1), no bold.")
+ '(notmuch-search-unread-face ((t :background "#1f2224" :extend t)) nil "Unread threads: a shade lighter background, no bold, as in Gmail.")
  '(notmuch-tag-face ((t :foreground "#8a8f94")) nil "Labels in soft grey."))
