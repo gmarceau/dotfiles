@@ -1,17 +1,15 @@
-;;; agent-tools.el --- Jump to code and ask Claude for pseudocode -*- lexical-binding: t -*-
+;;; agent-tools.el --- Jump to code by a short name -*- lexical-binding: t -*-
 
 ;;; Commentary:
 
 ;; `jump-to-code' opens a file in $JUMP_CODE_HOME by a short name.
-;; `replace-with-pseudocode' asks a Claude session in herdr, through
-;; `hc send --wait', to replace the region's lines with pseudocode.
+;; The herdr and beads helpers moved to the bagatelle--eca-herdr-beads
+;; package (emacs/dev-tools.el loads it).
 
 ;;; Code:
 
 (require 'exec-path-from-shell)
 (require 'ol)
-(require 'cl-lib)
-(require 'eieio)
 (exec-path-from-shell-copy-env "JUMP_CODE_HOME")
 
 ;;;; Jump to code
@@ -73,165 +71,6 @@ window."
       (concat "file+emacs:" file (if anchor (format "::%s" anchor) ""))))
     (recenter)
     (pulse-momentary-highlight-one-line (point))))
-
-;;;; Claude terminals in herdr
-
-(defvar hc-program "hc"
-  "The herdr `hc' command.")
-
-(defvar pseudocode-claude-terminal nil
-  "The herdr terminal of the Claude session that writes pseudocode.
-Nil until `read-pseudocode-terminal' saves a choice.")
-
-(defvar pseudocode-timeout 1200
-  "Seconds `hc send --wait' waits for the Claude session's turn to end.")
-
-(defun herdr-claude-terminals ()
-  "Return the live Claude terminals in herdr, as (ADDRESS . WHERE) pairs.
-ADDRESS is such as \"t6\", WHERE such as \"project / Tab\"."
-  (with-temp-buffer
-    (unless (eq 0 (call-process hc-program nil '(t nil) nil "ls" "--json"))
-      (user-error "`hc ls' failed"))
-    (goto-char (point-min))
-    (let ((terminals (alist-get 'terminals (json-parse-buffer :object-type 'alist
-                                                              :array-type 'list
-                                                              :null-object nil))))
-      (seq-keep (lambda (terminal)
-                  (let-alist terminal
-                    (when (and (equal .state "live") (string-match-p "claude" (or .agent "")))
-                      (cons .address .where))))
-                terminals))))
-
-(defun read-pseudocode-terminal ()
-  "Ask for a Claude terminal, with `pseudocode-claude-terminal' as the default.
-Each candidate is an address and its herdr tab, such as
-\"t6 dotfiles / Planner\", so typing a tab name finds its terminal.
-Save the address in `pseudocode-claude-terminal' and return it. Signal
-`user-error' on empty input when there is no default."
-  (let* ((candidates (mapcar (lambda (terminal) (format "%s %s" (car terminal) (cdr terminal)))
-                             (herdr-claude-terminals)))
-         (default (and pseudocode-claude-terminal
-                       (or (seq-find (lambda (candidate)
-                                       (string-prefix-p (concat pseudocode-claude-terminal " ")
-                                                        candidate))
-                                     candidates)
-                           pseudocode-claude-terminal)))
-         (choice (completing-read (format-prompt "Claude terminal" default)
-                                  candidates nil nil nil nil default)))
-    (when (string-blank-p choice) (user-error "No terminal"))
-    (setq pseudocode-claude-terminal (car (split-string choice)))))
-
-;;;; Replace with pseudocode
-
-(cl-defstruct pseudocode-request
-  "One run of `replace-with-pseudocode'."
-  buffer          ; the buffer whose lines are replaced
-  start stop      ; markers around the lines
-  first-line last-line
-  newline         ; "\n" when the lines end with a newline, else ""
-  terminal        ; the herdr terminal, such as "t6"
-  input output)   ; the temporary files
-
-(defun pseudocode-make-request (beg end terminal)
-  "Return a `pseudocode-request' for the lines from BEG to END, for TERMINAL.
-Expand BEG and END to full lines and count lines from the buffer's
-start, even when narrowed. Leave the temporary files unset."
-  (let ((beg (save-excursion (goto-char beg) (line-beginning-position)))
-        (end (save-excursion (goto-char end) (if (bolp) end (line-beginning-position 2)))))
-    (make-pseudocode-request
-     :buffer (current-buffer)
-     :start (copy-marker beg)
-     :stop (copy-marker end t)
-     :first-line (line-number-at-pos beg t)
-     :last-line (line-number-at-pos (max beg (1- end)) t)
-     :newline (if (eq (char-before end) ?\n) "\n" "")
-     :terminal terminal)))
-
-(defun pseudocode-prompt (request)
-  "Return the `/pseudocode' text that `hc send' types for REQUEST.
-It names the input file, the buffer's file name and line range when
-the buffer visits a file, and the output file."
-  (with-slots (buffer first-line last-line input output)
-      request
-    (format "/pseudocode the code in %s%s. Write only the pseudocode to %s."
-            input
-            (if (buffer-file-name buffer)
-                (format ", lines %d-%d of %s" first-line last-line
-                        (abbreviate-file-name (buffer-file-name buffer)))
-              "")
-            output)))
-
-(defun pseudocode-finish (request process)
-  "Finish REQUEST after `hc send --wait' PROCESS exits.
-Make REQUEST's buffer writable again. When PROCESS succeeded and the
-output file has text, replace the lines with it, as one undo step, and
-delete the output file; otherwise keep it and name it in the message,
-with `hc''s output. Delete the input file, PROCESS's buffer and the
-markers."
-  (with-slots (buffer start stop first-line last-line newline terminal input output)
-      request
-    (when (buffer-live-p buffer)
-      (with-current-buffer buffer (setq buffer-read-only nil)))
-    (let ((text (with-temp-buffer
-                  (insert-file-contents output)
-                  (string-trim-right (buffer-string)))))
-      (if (or (/= 0 (process-exit-status process))
-              (string-empty-p text)
-              (not (buffer-live-p buffer)))
-          (message "No pseudocode from %s for lines %d-%d; it goes to %s. hc: %s"
-                   terminal first-line last-line output
-                   (with-current-buffer (process-buffer process)
-                     (string-trim (buffer-string))))
-        (with-current-buffer buffer
-          (undo-boundary)
-          (save-excursion
-            (goto-char start)
-            (delete-region start stop)
-            (insert text newline)))
-        (delete-file output)
-        (message "Pseudocode from %s replaced lines %d-%d" terminal first-line last-line)))
-    (kill-buffer (process-buffer process))
-    (delete-file input)
-    (set-marker start nil)
-    (set-marker stop nil)))
-
-(defun replace-with-pseudocode (beg end terminal)
-  "Replace the lines from BEG to END with Claude's pseudocode for them.
-Expand the region to full lines. Write the lines to a temporary file and
-send the Claude session in TERMINAL a request with `hc send --wait': the
-file, the buffer's file name and line range, and an output file. Make
-the buffer read-only until the turn ends, then replace the lines with
-the output file's text. This runs asynchronously. Undo or revert to get
-the code back. Return the `hc' process.
-
-Signal an error when the buffer is read-only, so a second run on the
-same buffer waits for the first. Interactively, also signal
-`user-error' when there is no active region."
-  (interactive (progn
-                 (barf-if-buffer-read-only)
-                 (unless (use-region-p) (user-error "No region"))
-                 (list (region-beginning) (region-end) (read-pseudocode-terminal))))
-  (barf-if-buffer-read-only)
-  (let ((request (pseudocode-make-request beg end terminal))
-        (extension (and buffer-file-name (file-name-extension buffer-file-name))))
-    (with-slots (start stop first-line last-line input output)
-        request
-      (setf input (make-temp-file "pseudocode-in-" nil
-                                  (if extension (concat "." extension) ".txt")
-                                  (buffer-substring-no-properties start stop))
-            output (make-temp-file "pseudocode-out-" nil ".txt"))
-      (prog1 (make-process
-              :name "pseudocode"
-              :buffer (generate-new-buffer " *pseudocode*")
-              :command (list hc-program "send" "--wait"
-                             "--timeout" (number-to-string pseudocode-timeout)
-                             terminal (pseudocode-prompt request))
-              :sentinel (lambda (process _event)
-                          (unless (process-live-p process)
-                            (pseudocode-finish request process))))
-        (setq buffer-read-only t)
-        (deactivate-mark)
-        (message "Sent lines %d-%d to %s" first-line last-line terminal)))))
 
 (provide 'agent-tools)
 ;;; agent-tools.el ends here

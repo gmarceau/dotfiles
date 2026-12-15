@@ -9,7 +9,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `core.el` | Package machinery, defaults, layout autosave (desktop.el). Loads the files below |
 | `editing.el` | Editing and navigation commands, editing and UI settings, global keys, the `C-c` personal map |
 | `review.el` | Review of agent-generated changes: diff-hl, hunk-notes, their keys |
-| `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
+| `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit; loads [emacs-bagatelle--eca-herdr-beads](https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads) (bead ids and `bd` buffers, replace-with-pseudocode through herdr, expand-region tweaks for ECA chats) |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
 | `agents.el` | Claude Code, ECA |
@@ -246,8 +246,9 @@ To test a real startup in batch mode, run `emacs --batch -u $USER --eval '…'`
 |---|---|---|---|
 | `C-c f f` | find-file-at-point | `C-c f i` | insert file name |
 | `C-c f g` | lgrep | `C-c f a` | ag |
-| `C-c f b` | browse-url-at-point | `C-c f d` | find-name-dired |
-| `C-c f j` | jump-to-code | `C-c f z f/d/b` | fzf / fzf in dir / fzf buffer |
+| `C-c f b` | bd show the bead id at point | `C-c f d` | find-name-dired |
+| `C-c f B` | bd show a bead, with completion | `C-c f j` | jump-to-code |
+| `C-c f z f/d/b` | fzf / fzf in dir / fzf buffer | | |
 
 `C-c ,` (and diff-hl on `C-x v`) handle the review of agent-generated
 changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-changes).

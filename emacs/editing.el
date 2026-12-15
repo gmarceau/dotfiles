@@ -197,28 +197,8 @@ proceed."
 (use-package olivetti :defer t)
 (use-package expand-region :defer t)
 
-;; Point on the opening backtick of `name` expands like point on its first
-;; character (word, symbol, ...) instead of jumping to the paragraph.
-;; Not in Lisp, where `foo' is quoting.
-(defun my/er-skip-opening-backtick (&rest _)
-  "Before `er--expand-region-1': step off an opening backtick."
-  (when (and (not (use-region-p))
-             (not (derived-mode-p 'lisp-data-mode))
-             (eq (char-after) ?`)
-             (memq (char-syntax (or (char-after (1+ (point))) ?\s)) '(?w ?_)))
-    (forward-char)))
-
-;; Where markup is hidden (ECA chat, markdown-hide-markup), the command loop
-;; moves point off the edge of an invisible backtick, so the next expansion
-;; starts from `eca instead of eca and skips the symbol.
-(defun my/er-keep-point (&rest _)
-  "Keep point where expand-region put it, even next to invisible markup."
-  (setq disable-point-adjustment t))
-
-(with-eval-after-load 'expand-region-core
-  (advice-add 'er--expand-region-1 :before #'my/er-skip-opening-backtick)
-  (advice-add 'er/expand-region :after #'my/er-keep-point)
-  (advice-add 'er/contract-region :after #'my/er-keep-point))
+;; Its tweaks for ECA chats (backticks, bead ids) come from the
+;; bagatelle--eca-herdr-beads package, loaded in dev-tools.el.
 
 (use-package move-text :defer t)
 (use-package fzf
@@ -343,8 +323,8 @@ proceed."
   "m d" #'global-unset-key
   "f f" #'find-file-at-point
   "f i" #'insert-file-name
-  "f b" #'my/beads-show-bead-at-point
-  "f B" #'my/beads-show-bead
+  "f b" #'gm/bagatelle-beads-show-bead-at-point
+  "f B" #'gm/bagatelle-beads-show-bead
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode
