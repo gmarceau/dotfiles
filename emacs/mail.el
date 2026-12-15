@@ -75,7 +75,8 @@ or set `my/mail-notmuch-lisp-directory'"
 ;; "(by sender)" lists its threads grouped by sender instead: the groups
 ;; in alphabetical order, the threads of one sender in the order notmuch
 ;; gave (newest first).  The sender of a thread is its first matching
-;; author, by display name.
+;; author, by display name.  S in any search buffer turns this on or off
+;; for that buffer.
 ;;
 ;; While such a search runs, `my/mail-search-hold-output' keeps the
 ;; output of notmuch.  When the process exits,
@@ -112,6 +113,33 @@ or set `my/mail-notmuch-lisp-directory'"
                                     (notmuch-saved-search-get search :name))))
             notmuch-saved-searches))
 
+;; S in a search buffer turns the grouping on or off for that buffer and
+;; runs the search again.  The choice survives g and G: it is
+;; permanent-local, because `notmuch-search-mode' (which every refresh
+;; calls) kills the other buffer-local variables.
+(defvar-local my/mail-by-sender-override nil
+  "How this search buffer is sorted, when the user chose with S.
+nil follows the saved search; `on' groups by sender; `off' sorts by date.")
+(put 'my/mail-by-sender-override 'permanent-local t)
+
+(defun my/mail-sort-by-sender-p ()
+  "Non-nil when this search buffer groups its threads by sender."
+  (pcase my/mail-by-sender-override
+    ('on t)
+    ('off nil)
+    (_ (my/mail-by-sender-search-p))))
+
+(defun my/mail-search-toggle-sort-by-sender ()
+  "Group the threads of this search by sender, or back to date order.
+Runs the search again; point stays on the same thread."
+  (interactive)
+  (when (get-buffer-process (current-buffer))
+    (user-error "The search is still running"))
+  (let ((on (not (my/mail-sort-by-sender-p))))
+    (setq my/mail-by-sender-override (if on 'on 'off))
+    (notmuch-refresh-this-buffer)
+    (message (if on "Grouped by sender" "Sorted by date"))))
+
 (defun my/mail-result-sender (result)
   "The sender of the thread RESULT, for sorting: its first matching author.
 RESULT is a plist of notmuch.  Its :authors is \"a, b | c\": matching
@@ -127,7 +155,7 @@ Call FILTER with PROC and STRING for any other search."
   (let ((buffer (process-buffer proc)))
     (if (and (not my/mail--passing-output)
              (buffer-live-p buffer)
-             (with-current-buffer buffer (my/mail-by-sender-search-p)))
+             (with-current-buffer buffer (my/mail-sort-by-sender-p)))
         (process-put proc 'my/mail-held
                      (cons string (process-get proc 'my/mail-held)))
       (funcall filter proc string))))
@@ -156,7 +184,11 @@ error shows as usual.  If the process was killed, the output is dropped."
                (when notmuch-hl-line (notmuch-hl-line-mode))
                (notmuch--search-hook-wrapper)))))))))
 
+(defvar notmuch-search-mode-map)
+(declare-function notmuch-refresh-this-buffer "notmuch-lib")
+
 (with-eval-after-load 'notmuch
+  (keymap-set notmuch-search-mode-map "S" #'my/mail-search-toggle-sort-by-sender)
   (advice-add 'notmuch-search-process-filter :around
               #'my/mail-search-hold-output)
   (advice-add 'notmuch-search-process-sentinel :before

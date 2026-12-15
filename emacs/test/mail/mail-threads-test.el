@@ -459,6 +459,48 @@ The plain search of the same threads stays in date order."
                                 :subject)
                      "b1")))))
 
+(ert-deftest my/mail-threads-by-sender-toggle ()
+  "S turns the grouping on in a plain search and off in a (by sender) one.
+The choice survives a refresh, and point stays on its thread."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-threads-test-with-by-sender
+    (should (eq (keymap-lookup notmuch-search-mode-map "S")
+                #'my/mail-search-toggle-sort-by-sender))
+    (notmuch-search "tag:test")
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects) '("a2" "z2" "b1" "a1" "z1")))
+    ;; Plain, in date order: on.  Point goes to b1 first.
+    (goto-char (point-min))
+    (forward-line 2)
+    (my/mail-threads-test-keys "S")
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects) '("a2" "a1" "b1" "z2" "z1")))
+    (should (equal (plist-get (get-text-property (point) 'notmuch-search-result)
+                              :subject)
+                   "b1"))
+    ;; The refresh keys keep the choice.
+    (notmuch-refresh-this-buffer)
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects) '("a2" "a1" "b1" "z2" "z1")))
+    ;; Off again.
+    (my/mail-threads-test-keys "S")
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects) '("a2" "z2" "b1" "a1" "z1")))))
+
+(ert-deftest my/mail-threads-by-sender-toggle-off ()
+  "S turns the grouping off in a (by sender) search, and the refresh keeps it."
+  (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))
+  (my/mail-threads-test-with-by-sender
+    (notmuch-search "(tag:test)")
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects) '("a2" "a1" "b1" "z2" "z1")))
+    (my/mail-threads-test-keys "S")
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects) '("a2" "z2" "b1" "a1" "z1")))
+    (notmuch-refresh-this-buffer)
+    (my/mail-threads-test-wait)
+    (should (equal (my/mail-threads-test-subjects) '("a2" "z2" "b1" "a1" "z1")))))
+
 (ert-deftest my/mail-threads-by-sender-empty-search ()
   "A (by sender) search with no results ends cleanly."
   (skip-unless (file-directory-p my/mail-notmuch-lisp-directory))

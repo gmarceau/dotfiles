@@ -590,6 +590,10 @@ Plan: epic `gmail-llm-labeler-0e8` (beads in `~/code/gmail-llm-labeler-notmuch`)
   is wrapped in parentheses, so it does not share a buffer with the plain
   entry. Names only, not addresses or domains: two senders with one name
   merge into a group.
+  **`S` in any search buffer** turns the grouping on or off for that buffer
+  and runs the search again; point stays on its thread. The choice survives
+  `g` and `G`, and lasts as long as the buffer does (reopening a buried
+  search keeps it).
 - **Keys**: from any notmuch screen, `j` then the key opens the entry
   (`j i` for the Inbox). The key alone does nothing. `t` searches by tag,
   with completion over all tags (stock notmuch). Use it for labels.
