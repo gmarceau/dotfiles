@@ -271,6 +271,32 @@ changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-chan
 | `C-h n` | man | `C-z` (GUI) | indent line, next line |
 | `M-.` / `M-,` | xref definition / back | `C-c l` (LSP buffers) | LSP prefix |
 
+### Super (Cmd) keys
+
+`ns-command-modifier` is `super` (in `custom.el`), so Cmd+key is `s-<key>`. Dictation tools paste with a synthetic Cmd+V, which must reach Emacs as `s-v` (yank); with Cmd as Meta it would be `M-v` (scroll). Option is Meta. The bindings are Emacs's own macOS defaults, except where marked.
+
+| Key | Command | Key | Command |
+|---|---|---|---|
+| `s-z` | undo | `s-Z` | undo-redo (mine) |
+| `s-x` | kill-region | `s-c` | copy region (ns-copy-including-secondary) |
+| `s-v` | yank | `s-a` | mark-whole-buffer |
+| `s-s` | save-buffer | `s-S` | save as (panel) |
+| `s-o` | open file (panel) | `s-f` / `s-F` | isearch forward / backward |
+| `s-g` / `s-d` | isearch repeat forward / backward | `s-e` | isearch-yank-kill |
+| `s-l` | goto-line | `s-j` | exchange-point-and-mark |
+| `s-k` / `s-&` | kill-current-buffer | `s-^` | kill-some-buffers |
+| `s-n` | make-frame | `s-m` | iconify-frame |
+| `s-h` / `s-H` | hide Emacs / hide others | `` s-` `` / `s-~` | other-frame / previous frame |
+| `s-'` | next-window-any-frame | `s-,` | customize |
+| `s-0`, `s-=`, `s-+`, `s--` | text-scale-adjust | `s-t` | menu-set-font |
+| `s-u` | revert-buffer | `s-p` | ns-print-buffer |
+| `s-D` | dired | `s-L` | shell-command |
+| `s-\|` | shell-command-on-region | `s-?` | info |
+| `s-:` | ispell | `s-E` | edit-abbrevs |
+| `s-M` | manual-entry | `s-C` | color panel |
+| `s-y` | ns-paste-secondary | `C-s-SPC` | character palette |
+| `s-q` / `s-w` | unbound (mine): quit Emacs and delete-frame were too easy to hit | `M-s-<left>/<right>` | previous/next buffer (mine) |
+
 ## Reviewing agent-generated changes
 
 Review what a coding agent changed without leaving the editor. `diff-hl`

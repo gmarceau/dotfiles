@@ -92,7 +92,7 @@
    '(("\\(?:inbox\\|unread\\|sent\\|draft\\|attachment\\|signed\\|encrypted\\|important\\|personal\\|social\\|updates\\|forums\\|promotions\\|new\\|replied\\|passed\\|YELLOW_STAR\\)")
      ("flagged" (propertize tag 'face 'notmuch-tag-flagged)
       (notmuch-tag-format-image-data tag (notmuch-tag-star-icon)))) nil nil "Hide system tags and Gmail tabs, as Gmail does; show labels.  flagged stays a star (the notmuch default).")
- '(ns-command-modifier 'meta)
+ '(ns-command-modifier 'super)
  '(package-vc-selected-packages
    '((hunk-notes :url "https://github.com/ArthurHeymans/emacs-hunk-notes")
      (monet :url "https://github.com/stevemolitor/monet")

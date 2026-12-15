@@ -311,6 +311,9 @@ proceed."
 
 (keymap-global-set "M-s-<right>" #'next-buffer)
 (keymap-global-set "M-s-<left>" #'previous-buffer)
+(keymap-global-set "s-Z" #'undo-redo)
+(keymap-global-unset "s-q")
+(keymap-global-unset "s-w")
 (keymap-global-set "C-x <down>" #'bury-buffer)
 
 
