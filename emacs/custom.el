@@ -31,7 +31,6 @@
  '(ffap-file-name-with-spaces 1)
  '(fill-column 80)
  '(flycheck-display-errors-delay 0)
- '(flycheck-indication-mode 'right-fringe nil nil "Leave the left fringe to diff-hl's hunk markers.")
  '(flycheck-sql-sqlint-executable "/opt/homebrew/bin/sql-lint")
  '(fzf/window-height 15)
  '(global-display-line-numbers-mode t)

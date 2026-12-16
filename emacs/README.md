@@ -344,7 +344,7 @@ forms for diff-hl, eca, hunk-notes and the package. Everything Customize
 can set is in that block, under `:custom` and `:custom-face`, not in
 `custom.el`: the colors of the fringe bars and of the comments, and the
 hunk-notes options (auto-enable in diff buffers, ECA as the default
-agent, submit on send). The package sets the keys, `C-c ,` included,
+agent, submit on send), and flycheck's marks in the right fringe. The package sets the keys, `C-c ,` included,
 when it loads. Until the package's `initial-import` branch is merged
 into its main, `review.el` installs from that branch.
 

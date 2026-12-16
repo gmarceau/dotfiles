@@ -15,6 +15,14 @@
   (diff-hl-delete ((t (:foreground "#ff5555" :background "#ff5555"))))
   (diff-hl-change ((t (:foreground "#bd93f9" :background "#bd93f9")))))
 
+(use-package flycheck
+  ;; Only if you use flycheck: nothing here installs it.
+  :ensure nil
+  :defer t
+  :custom
+  ;; Flycheck's marks go to the right fringe; the left one is diff-hl's.
+  (flycheck-indication-mode 'right-fringe))
+
 (use-package eca
   :defer t)
 
