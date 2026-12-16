@@ -42,7 +42,11 @@
           "modelName": "kimi-k3.1-pro:fast"
         },
         "glm-5.3-flash:fast": {
-          "modelName": "glm-5.3-flash:fast"
+          "modelName": "glm-5.3-flash:fast",
+          "limit": {
+            "context": 1048576,
+            "output": 20000
+          }
         },
         "deepseek-v4.1-flash:fast": {
           "modelName": "deepseek-v4.1-flash:fast"
