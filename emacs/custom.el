@@ -41,6 +41,7 @@
  '(initial-scratch-message "")
  '(ispell-program-name "~/bin/ispell")
  '(js-indent-level 2)
+ '(load-prefer-newer t nil nil "The bagatelle packages run from their checkouts in ~/code: load an edited .el, not its stale .elc.")
  '(lsp-diagnostics-provider :flycheck)
  '(lsp-disabled-clients '(ts-ls jsts-ls) nil nil "TypeScript 7 no longer ships tsserver.js, which ts-ls (typescript-language-server) wraps; use tsgo, TS 7's native server (M-x lsp-install-server RET tsgo).  jsts-ls is the unmaintained sourcegraph server, which would otherwise outrank tsgo.")
  '(lsp-enable-indentation nil nil nil "Indent with the major mode.")
