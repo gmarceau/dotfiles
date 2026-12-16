@@ -195,10 +195,8 @@ proceed."
 ;; Used by the ECA chat hook (agents.el) and the mail hooks (mail.el).
 ;; Without this declaration `package-autoremove' deletes it.
 (use-package olivetti :defer t)
-(use-package expand-region :defer t)
-
-;; Its tweaks for ECA chats (backticks, bead ids) come from the
-;; bagatelle-agent package, loaded in dev-tools.el.
+;; expand-region, its M-= and M-+ keys and its tweaks for ECA chats come
+;; with the bagatelle--eca-herdr-beads package, loaded in dev-tools.el.
 
 (use-package move-text :defer t)
 (use-package fzf
@@ -279,8 +277,6 @@ proceed."
 (keymap-global-set "M-S-<up>" #'move-text-up)
 (keymap-global-set "M-S-<down>" #'move-text-down)
 (keymap-global-set "M-o" #'other-window)
-(keymap-global-set "M-=" #'er/expand-region)
-(keymap-global-set "M-+" #'er/contract-region)
 (keymap-global-set "M-B" #'bring-sexp)
 (keymap-global-set "M-r" #'repeat)
 (keymap-global-set "M-j" #'avy-goto-word-1)
@@ -323,8 +319,7 @@ proceed."
   "m d" #'global-unset-key
   "f f" #'find-file-at-point
   "f i" #'insert-file-name
-  "f b" #'gm/bagatelle-beads-show-bead-at-point
-  "f B" #'gm/bagatelle-beads-show-bead
+  ;; "f b" and "f B" (bead ids) are bound by bagatelle--eca-herdr-beads.
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode
