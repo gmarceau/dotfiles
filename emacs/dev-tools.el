@@ -178,15 +178,17 @@ every formatter Apheleia would run on this buffer."
   :init (difftastic-bindings-mode 1))
 (use-package lab :defer t)
 
-;;; Agent helpers: herdr, beads (bd), expand-region
+;;; Agent helpers: ECA pseudocode, beads (bd), expand-region
 
 ;; Bead ids at point and as buttons in bd output, `bd show' / `bd list' in
-;; compilation buffers, replace-with-pseudocode through herdr's `hc', and
+;; compilation buffers, replace-with-pseudocode through an ECA chat, and
 ;; the expand-region tweaks for ECA chats.  The package binds its own keys
 ;; (C-c f b, C-c f B, M-=, M-+), so it loads after editing.el puts
-;; personal-map on C-c.  The two forms below are the Install block of the
-;; package's README, word for word: change both together.
+;; personal-map on C-c.  The three forms below are the Install block of
+;; the package's README, word for word: change both together.  ECA's own
+;; settings are in agents.el.
 (use-package expand-region :defer t)
+(use-package eca :defer t)
 (use-package bagatelle--eca-herdr-beads
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads"
        ;; Until initial-import is merged into main.
