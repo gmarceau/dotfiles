@@ -195,30 +195,8 @@ proceed."
 ;; Used by the ECA chat hook (agents.el) and the mail hooks (mail.el).
 ;; Without this declaration `package-autoremove' deletes it.
 (use-package olivetti :defer t)
-(use-package expand-region :defer t)
-
-;; Point on the opening backtick of `name` expands like point on its first
-;; character (word, symbol, ...) instead of jumping to the paragraph.
-;; Not in Lisp, where `foo' is quoting.
-(defun my/er-skip-opening-backtick (&rest _)
-  "Before `er--expand-region-1': step off an opening backtick."
-  (when (and (not (use-region-p))
-             (not (derived-mode-p 'lisp-data-mode))
-             (eq (char-after) ?`)
-             (memq (char-syntax (or (char-after (1+ (point))) ?\s)) '(?w ?_)))
-    (forward-char)))
-
-;; Where markup is hidden (ECA chat, markdown-hide-markup), the command loop
-;; moves point off the edge of an invisible backtick, so the next expansion
-;; starts from `eca instead of eca and skips the symbol.
-(defun my/er-keep-point (&rest _)
-  "Keep point where expand-region put it, even next to invisible markup."
-  (setq disable-point-adjustment t))
-
-(with-eval-after-load 'expand-region-core
-  (advice-add 'er--expand-region-1 :before #'my/er-skip-opening-backtick)
-  (advice-add 'er/expand-region :after #'my/er-keep-point)
-  (advice-add 'er/contract-region :after #'my/er-keep-point))
+;; expand-region, its M-= and M-+ keys and its tweaks for ECA chats come
+;; with the bagatelle--eca-herdr-beads package, loaded in dev-tools.el.
 
 (use-package move-text :defer t)
 (use-package fzf
@@ -299,8 +277,6 @@ proceed."
 (keymap-global-set "M-S-<up>" #'move-text-up)
 (keymap-global-set "M-S-<down>" #'move-text-down)
 (keymap-global-set "M-o" #'other-window)
-(keymap-global-set "M-=" #'er/expand-region)
-(keymap-global-set "M-+" #'er/contract-region)
 (keymap-global-set "M-B" #'bring-sexp)
 (keymap-global-set "M-r" #'repeat)
 (keymap-global-set "M-j" #'avy-goto-word-1)
@@ -309,15 +285,16 @@ proceed."
 (keymap-global-set "M-<delete>" #'kill-word)
 (keymap-global-set "C-S-k" #'kill-whole-line)
 (keymap-global-set "C-x n i" #'narrow-to-region-indirect)
-(keymap-global-unset "C-<wheel-up>")
-(keymap-global-unset "C-<wheel-down>")
 
-(keymap-global-set "M-s-<right>" #'next-buffer)
-(keymap-global-set "M-s-<left>" #'previous-buffer)
-(keymap-global-set "s-Z" #'undo-redo)
-(keymap-global-unset "s-q")
-(keymap-global-unset "s-w")
-(keymap-global-set "C-x <down>" #'bury-buffer)
+;; macOS Cmd (Super) keys, C-x <down>, no C-<wheel> zoom, the C-x w
+;; <arrow> windmove repeat map, the text-scale repeat map, repeat-mode
+;; and trackpad scrolling.  Set up on load.  It also binds C-c - and
+;; C-c =; personal-map below replaces the C-c prefix, so it binds them
+;; again.
+(use-package bagatelle--osx-cmd-windmove
+  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove"
+       :rev :newest)
+  :demand t)
 
 
 (defvar-keymap fzf-map
@@ -343,8 +320,7 @@ proceed."
   "m d" #'global-unset-key
   "f f" #'find-file-at-point
   "f i" #'insert-file-name
-  "f b" #'my/beads-show-bead-at-point
-  "f B" #'my/beads-show-bead
+  ;; "f b" and "f B" (bead ids) are bound by bagatelle--eca-herdr-beads.
   "f d" #'find-name-dired
   "f a" #'ag
   "t" #'auto-revert-tail-mode
@@ -369,29 +345,6 @@ proceed."
   "<f3>" #'eca-workspaces)
 (keymap-global-set "C-c" personal-map)
 
-;; After C-c - or C-c =, keep tapping - / = to scale further (repeat-mode).
-(defvar-keymap my/text-scale-repeat-map
-  :repeat t
-  "-" #'text-scale-decrease
-  "=" #'text-scale-increase)
-
-;; C-x w <arrow> moves to the window in that direction, C-x w S-<arrow> swaps
-;; buffers with it.  Keep tapping arrows to repeat (repeat-mode).
-(defvar-keymap my/windmove-map
-  :repeat t
-  "<left>" #'windmove-left
-  "<right>" #'windmove-right
-  "<up>" #'windmove-up
-  "<down>" #'windmove-down
-  "S-<left>" #'windmove-swap-states-left
-  "S-<right>" #'windmove-swap-states-right
-  "S-<up>" #'windmove-swap-states-up
-  "S-<down>" #'windmove-swap-states-down)
-(let ((window-map (keymap-lookup nil "C-x w")))
-  (map-keymap (lambda (event command) (define-key window-map (vector event) command))
-              my/windmove-map))
-
-                                        ;(define-key ghostel-mode-map "l", 'ghostel-clear)
 
 (defun indent-riffle (arg)
   "Indent the current line and move to the next one, ARG times."

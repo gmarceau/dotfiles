@@ -58,8 +58,6 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
   (exec-path-from-shell-initialize))
 
 
-;; Temporary tripwire for the NS redisplay freeze; see the file.
-(load "~/dotfiles/emacs/freeze-trace.el" nil t)
 (load "~/dotfiles/emacs/editing.el" nil t)
 (load "~/dotfiles/emacs/review.el" nil t)
 
@@ -91,7 +89,6 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 
 (setq inhibit-startup-screen t)
 (setq mouse-wheel-scroll-amount '(1 ((shift) . 1)))
-(setq mouse-wheel-progressive-speed nil)
 (defalias 'yes-or-no-p 'y-or-n-p)
 (setq ring-bell-function #'ignore)
 ;; (global-linum-mode t)
@@ -122,27 +119,8 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (setq shell-command-switch "-c") ;; removing "-i" otherwise zsh complain that the terminal is not interactive
 
 
-;; Save the buffers and window layout every 30 minutes and at quit, so
-;; M-x desktop-read can bring them back after a crash (which skips
-;; `kill-emacs-hook').  `desktop-save-mode' stays off: nothing is restored
-;; at startup.
-(use-package desktop
-  :ensure nil
-  :init
-  (defun my/desktop-autosave ()
-    "Save the desktop to `user-emacs-directory' without asking anything."
-    (unless noninteractive
-      (with-demoted-errors "my/desktop-autosave: %S"
-        (require 'desktop)
-        ;; Until desktop-read runs, `desktop-save' asks "Overwrite this
-        ;; desktop file?"; from a timer that blocks Emacs, so answer yes.
-        ;; RELEASE (t) leaves no lock for `desktop-read' to ask about.
-        (cl-letf (((symbol-function 'yes-or-no-p) #'always))
-          (desktop-save user-emacs-directory t)))))
-
-  (add-hook 'kill-emacs-hook #'my/desktop-autosave)
-  (unless noninteractive
-    (run-with-timer 1800 1800 #'my/desktop-autosave)))
+;; The layout autosave (desktop.el) lives in bagatelle--desktop-read-eca,
+;; loaded from agents.el.
 
 ;; Strip trailing whitespace only on lines I edited, so saving a file in
 ;; someone else's repo doesn't turn into a whole-file whitespace diff.
@@ -164,7 +142,14 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (load "~/dotfiles/emacs/dev-tools.el" nil t)
 (load "~/dotfiles/emacs/treesit-lsp.el" nil t)
 (load "~/dotfiles/emacs/agents.el" nil t)
-(load "~/dotfiles/emacs/mail.el" nil t)
+;; Mail: notmuch + lieer + pandoc, from its own repo (README.md, "Mail").
+;; The package gives my setup by default: C-c m m, sending through
+;; lieer, the saved searches, the colors.  custom.el only names my lieer
+;; directory and my labels.
+(use-package bagatelle--notmuch-lieer-pandoc-openrouter
+  :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
+       :rev :newest)
+  :demand t)
 
 (dolist (init (file-expand-wildcards "~/dotfiles/*/init.el"))
   (load (file-name-sans-extension init) nil t))
