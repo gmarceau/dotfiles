@@ -8,7 +8,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `early-init.el` | Runs before packages and the first frame: no toolbar, Menlo 18, package archives, silent native-comp |
 | `core.el` | Package machinery, defaults, layout autosave (desktop.el). Loads the files below |
 | `editing.el` | Editing and navigation commands, editing and UI settings, global keys, the `C-c` personal map |
-| `review.el` | Review of agent-generated changes: installs diff-hl, eca, hunk-notes and [bagatelle--eca-diff-hl-hunk-notes](https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes), which sets the keys, colors and options |
+| `review.el` | Review of agent-generated changes: installs diff-hl, eca, hunk-notes and [bagatelle--eca-diff-hl-hunk-notes](https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes), with the colors and options in the `use-package` forms |
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
@@ -340,12 +340,13 @@ It is a tuning on top of Arthur Heymans'
 [hunk-notes](https://github.com/ArthurHeymans/emacs-hunk-notes) and
 diff-hl, not a fork. `review.el` holds only the install block, the same
 text as the Install section of the package's README: the `use-package`
-forms for diff-hl, eca, hunk-notes and the package. The package sets the
-rest when it loads, as defaults: the `C-c ,` binding, the colors of the
-fringe bars and of the comments, and the hunk-notes options (auto-enable
-in diff buffers, ECA as the default agent, submit on send). Nothing of
-it is in `custom.el`. Until the package's `initial-import` branch is
-merged into its main, `review.el` installs from that branch.
+forms for diff-hl, eca, hunk-notes and the package. Everything Customize
+can set is in that block, under `:custom` and `:custom-face`, not in
+`custom.el`: the colors of the fringe bars and of the comments, and the
+hunk-notes options (auto-enable in diff buffers, ECA as the default
+agent, submit on send). The package sets the keys, `C-c ,` included,
+when it loads. Until the package's `initial-import` branch is merged
+into its main, `review.el` installs from that branch.
 
 ### Entry points
 
