@@ -311,10 +311,12 @@ proceed."
 (keymap-global-set "C-x n i" #'narrow-to-region-indirect)
 
 ;; macOS Cmd (Super) keys, C-x <down>, no C-<wheel> zoom, the C-x w
-;; <arrow> windmove repeat map, the text-scale repeat map (C-c - / C-c =
-;; below) and trackpad scrolling.  Set up on load.
+;; <arrow> windmove repeat map, the text-scale repeat map, repeat-mode
+;; and trackpad scrolling.  Set up on load.  It also binds C-c - and
+;; C-c =; personal-map below replaces the C-c prefix, so it binds them
+;; again.
 ;; :branch points at the unmerged import branch; drop it once merged.
-(use-package bagatelle-macos
+(use-package bagatelle--osx-cmd-windmove
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove"
        :branch "initial-import" :rev :newest)
   :demand t)

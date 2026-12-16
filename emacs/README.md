@@ -54,7 +54,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
   `smooth-scrolling`). There is no `scroll-margin`: it fought
   `pixel-scroll-precision-mode` and snapped the window back during slow
   scrolls. Trackpad and mouse scrolling are pixel-smooth
-  (`pixel-scroll-precision-mode`, turned on by bagatelle-macos). `C-<up>` and `C-<down>` still scroll 3
+  (`pixel-scroll-precision-mode`, turned on by bagatelle--osx-cmd-windmove). `C-<up>` and `C-<down>` still scroll 3
   lines.
 - **Compilation colours** apply only to new output, so long builds stay fast.
 - **The command key** is Meta, as before. A dead line that said Control is
@@ -262,11 +262,11 @@ changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-chan
 | `M-z` | zap-up-to-char | `M-<delete>` | kill-word |
 | `M-'` | search symbol at point | `C-j` | join line backward |
 | `C-o` | open line above (`C-u C-o`: 4 lines down, `M-3 C-o`: 3, `M-- C-o`: 1 up) | `C-M-<return>` | unmark-sexp |
-| `C-<up>/<down>` | scroll 3 lines | `M-s-<left>/<right>` | previous/next buffer (bagatelle-macos) |
+| `C-<up>/<down>` | scroll 3 lines | `M-s-<left>/<right>` | previous/next buffer (bagatelle--osx-cmd-windmove) |
 | `<f2>` / `M-<f2>` | call macro / on region lines | `<f4>` | end/call macro (Emacs default) |
 | `<f9>` / `M-<f9>` | recompile / go to *compilation* | `<f8>` / `S-<f8>` | ECA next attention (/ in project) |
 | `<f3>` / `S-<f3>` | ECA next / previous chat, all workspaces (like `next-buffer`). It used to record a macro; record one with `C-x (` now | | |
-| `C-x w <arrow>` | windmove: select the window in that direction (arrows repeat; bagatelle-macos) | `C-x w S-<arrow>` | windmove: swap buffers with the window in that direction (arrows repeat; bagatelle-macos) |
+| `C-x w <arrow>` | windmove: select the window in that direction (arrows repeat; bagatelle--osx-cmd-windmove) | `C-x w S-<arrow>` | windmove: swap buffers with the window in that direction (arrows repeat; bagatelle--osx-cmd-windmove) |
 | `C-x n i` | narrow to indirect buffer | `C-x $` | selective display at column |
 | `C-h n` | man | `C-z` (GUI) | indent line, next line |
 | `M-.` / `M-,` | xref definition / back | `C-c l` (LSP buffers) | LSP prefix |
@@ -275,7 +275,7 @@ changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-chan
 
 `ns-command-modifier` is `super` (in `custom.el`), so Cmd+key is `s-<key>`. Dictation tools paste with a synthetic Cmd+V, which must reach Emacs as `s-v` (yank); with Cmd as Meta it would be `M-v` (scroll). Option is Meta.
 
-The Super keys (`s-Z`, `s-q`/`s-w` unbound, `M-s-<left>/<right>`), the `C-x w <arrow>` windmove repeat map, the `C-c -`/`C-c =` text-scale repeat, `C-x <down>` (bury-buffer), the unbound `C-<wheel-up>/<wheel-down>` and the trackpad scrolling settings now come from [emacs-bagatelle--osx-cmd-windmove](https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove) (`bagatelle-macos`, loaded in `editing.el`). Its README has the full table of Cmd keys.
+The Super keys (`s-Z`, `s-q`/`s-w` unbound, `M-s-<left>/<right>`), the `C-x w <arrow>` windmove repeat map, the `C-c -`/`C-c =` text-scale repeat, `C-x <down>` (bury-buffer), the unbound `C-<wheel-up>/<wheel-down>` and the trackpad scrolling settings now come from [emacs-bagatelle--osx-cmd-windmove](https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove) (`bagatelle--osx-cmd-windmove`, loaded in `editing.el`). Its README has the full table of Cmd keys.
 
 ## Recovering the layout after Emacs dies
 
