@@ -56,10 +56,15 @@
   ;; Override only the process-kill step.
   (advice-add 'eca-process-stop :override #'my-eca--graceful-process-stop))
 
+;; ECA, the Editor Code Assistant (from MELPA).
+(use-package eca
+  :ensure t
+  :defer t)
+
 ;; Save the layout (desktop.el, every 30 minutes and at quit) and the open
 ;; ECA chats while Emacs runs; M-x desktop-read brings both back after a
-;; crash.  Loading the package sets it all up.
-(use-package bagatelle-eca-restore
+;; crash.  Loading the package sets it all up, so load it at startup.
+(use-package bagatelle--desktop-read-eca
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--desktop-read-eca"
        :rev :newest)
   :demand t)

@@ -120,7 +120,7 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (setq shell-command-switch "-c") ;; removing "-i" otherwise zsh complain that the terminal is not interactive
 
 
-;; The layout autosave (desktop.el) lives in bagatelle-eca-restore,
+;; The layout autosave (desktop.el) lives in bagatelle--desktop-read-eca,
 ;; loaded from agents.el.
 
 ;; Strip trailing whitespace only on lines I edited, so saving a file in

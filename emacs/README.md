@@ -60,7 +60,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 - **The command key** is Meta, as before. A dead line that said Control is
   removed.
 - **The layout is saved every 30 minutes and on quit**, with desktop.el, by
-  the bagatelle-eca-restore package. Restore it with `M-x desktop-read`; see
+  the bagatelle--desktop-read-eca package. Restore it with `M-x desktop-read`; see
   "Recovering the layout and ECA chats after Emacs dies". (This replaced perspective, which is uninstalled.)
 - **`C-x p g` (`project-find-regexp`) and `dired-do-find-regexp` search with ag**
   instead of grep (custom `xref-search-program` entry in `editing.el`).
@@ -301,7 +301,7 @@ changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-chan
 
 `agents.el` installs
 [emacs-bagatelle--desktop-read-eca](https://github.com/gmarceau/emacs-bagatelle--desktop-read-eca)
-(package `bagatelle-eca-restore`). It saves while Emacs runs, because a
+(package `bagatelle--desktop-read-eca`). It saves while Emacs runs, because a
 crash skips `kill-emacs-hook`:
 
 - the buffers and window layout, with desktop.el, to
