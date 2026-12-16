@@ -407,9 +407,11 @@ buffer, the default is the revision at point:
 Reading Gmail with notmuch. The code is in its own repo,
 [emacs-bagatelle--notmuch-lieer-pandoc-openrouter](https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter)
 (package `bagatelle-notmuch`, prefix `gm/bagatelle-notmuch-`). Its README
-explains what it does: HTML mail as Markdown through pandoc, threads grouped
-by sender (`S`), send and archive (`C-c C-c`), `SPC` that never archives,
-and the fixture scrubber. Its tests live there too. `core.el` installs it
+explains what it does: HTML mail as Markdown through pandoc
+(`bagatelle-notmuch-pandoc.el`), threads grouped by sender with `S`
+(`bagatelle-notmuch-by-sender.el`), send and archive (`C-c C-c`), `SPC`
+that never archives, and the fixture scrubber. The two named files also
+work alone; `core.el` loads the whole package. Its tests live there too. `core.el` installs it
 with use-package `:vc`. Setting up Gmail + notmuch + lieer: top-level
 README, "Mail setup", and `notmuch/SETUP.md`.
 
