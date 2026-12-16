@@ -38,7 +38,7 @@ local Maildir indexed by notmuch. The full runbook, with the reasons and the
 pitfalls, is in `notmuch/SETUP.md`.
 
 ```sh
-brew install notmuch
+brew install notmuch pandoc   # pandoc: HTML mail as Markdown in Emacs (emacs/README.md, "Mail")
 # lieer needs brew's notmuch2 binding (brew Python 3.15); pipx's pip is
 # too old for 3.15, so use a uv venv that sees brew's site-packages:
 uv venv --system-site-packages --python /opt/homebrew/bin/python3.15 ~/.local/share/lieer-venv
@@ -58,11 +58,14 @@ GCP project, kept outside any repo at `~/.config/lieer/client_secret.json`
 (mode 600). lieer keeps its own token in the repo's
 `.credentials.gmailieer.json`. Never commit either file.
 
-The mail lives in `/opt/mail`, outside `$HOME`: lieer keeps every message in
-one flat `mail/cur/` (about 110k files), which is slow for tools that walk
-`~`. Spotlight does not index `/opt` (`mdfind -onlyin /opt -count
-'kMDItemFSName == "*"'` prints 0), and Time Machine would need
-`tmutil addexclusion /opt/mail`. Keep the daily `notmuch dump` outside it.
+The mail lives in `/opt/mail`, outside `$HOME`: lieer keeps every message as
+one file in one flat `mail/cur/`, which is slow for tools that walk `~` once
+it grows large. Spotlight may index `/opt/homebrew` on an Apple Silicon Mac;
+check that it skips the mail (`mdfind -onlyin /opt/mail -count
+'kMDItemFSName == "*"'` should print 0; if not, add `/opt/mail` in System
+Settings > Spotlight > Search Privacy), and Time Machine needs
+`tmutil addexclusion /opt/mail`. The scheduled tag backup (`notmuch dump`;
+SETUP.md, "Tag backups") writes outside `/opt/mail` too.
 
 The lieer repo is `/opt/mail/gmarceau.gmail` (Maildir in `mail/`, so notmuch
 queries use `path:gmarceau.gmail/mail/**`):

@@ -37,8 +37,9 @@ notmuch --version        # notmuch 0.40 or newer
 
 ## 2. Mail directory outside `$HOME`
 
-lieer puts every message in one flat `mail/cur/` (100k+ files for a big
-mailbox). Keep it out of `~` so `find`, `rg`, `rsync` and backups of `~` skip it.
+lieer puts every message in one flat `mail/cur/`, one file per message —
+a big mailbox turns it into a huge single directory. Keep it out of `~` so
+`find`, `rg`, `rsync` and backups of `~` skip it.
 
 ```sh
 sudo mkdir -p /opt/mail && sudo chown "$USER" /opt/mail && chmod 700 /opt/mail
@@ -46,16 +47,17 @@ sudo mkdir -p /opt/mail && sudo chown "$USER" /opt/mail && chmod 700 /opt/mail
 
 Time Machine users: `sudo tmutil addexclusion /opt/mail`.
 
-Spotlight does not index `/opt` on a stock macOS, so nothing to configure.
-If the second command below prints more than 0, add `/opt/mail` in System
-Settings > Spotlight > Search Privacy (in the file picker, press Cmd+Shift+G
-and type the path, since `/opt` is hidden).
+Spotlight may index `/opt`: on an Apple Silicon Mac, Homebrew lives in
+`/opt/homebrew`. Make sure it stays out of the mail. If the command below
+prints more than 0, add `/opt/mail` in System Settings > Spotlight > Search
+Privacy (in the file picker, press Cmd+Shift+G and type the path, since
+`/opt` is hidden).
 
 **CHECK**
 
 ```sh
-ls -ld /opt/mail                                     # drwx------ and your user
-mdfind -onlyin /opt -count 'kMDItemFSName == "*"'    # 0: Spotlight ignores /opt
+ls -ld /opt/mail                                       # drwx------ and your user
+mdfind -onlyin /opt/mail -count 'kMDItemFSName == "*"' # 0: Spotlight skips the mail
 ```
 
 ## 3. Google OAuth client
@@ -108,6 +110,8 @@ $EDITOR ~/.config/notmuch/default/config    # set name and email
 notmuch new
 notmuch config set --database new.tags new
 ```
+
+If the config lives in a dotfiles repository, link it here instead of writing it (`ln -s ~/dotfiles/notmuch/config ~/.config/notmuch/default/config`).
 
 What matters:
 
@@ -218,7 +222,7 @@ notmuch new
 ```sh
 cd /opt/mail/you.gmail
 ls mail/cur | wc -l                                  # A: files on disk
-notmuch count --exclude=false --output=files '*'     # B: must equal A
+notmuch count --exclude=false --output=files 'path:you.gmail/mail/**'  # B: must equal A
 notmuch count --exclude=false                        # messages, slightly below B
 notmuch count --output=threads tag:inbox             # C
 notmuch search --output=tags '*'                     # your Gmail labels
@@ -324,8 +328,28 @@ touches those messages, so the next push re-checks them (quick for a few).
 - Run at least weekly: after the saved history id expires (about a week),
   lieer silently does a full pull.
 - Scripts and schedulers: use absolute paths to `gmi`, `notmuch` and the venv Python.
-- Back up tags (write outside `/opt/mail`):
-  `notmuch dump > ~/notmuch-tags.txt`. Restore: `notmuch restore < ~/notmuch-tags.txt`.
+
+## Tag backups
+
+Tags that Gmail does not hold (like `new`) exist only here, and a dump is
+the fast path back after a database loss (see Recovery). Write it outside
+`/opt/mail`:
+
+```sh
+notmuch dump > ~/notmuch-tags.txt       # macOS: /opt/homebrew/bin/notmuch; Arch: /usr/bin/notmuch
+```
+
+Restore with `notmuch restore < ~/notmuch-tags.txt`. Schedule it daily with
+the system's scheduler:
+
+- macOS: a LaunchAgent plist in `~/Library/LaunchAgents` with
+  `StartCalendarInterval` at a daily time, running
+  `/bin/sh -c '/opt/homebrew/bin/notmuch dump > "$HOME/notmuch-tags.txt"'`;
+  load it with `launchctl bootstrap gui/$UID ~/Library/LaunchAgents/<name>.plist`.
+- Arch Linux: a systemd user timer — `notmuch-dump.service` (`Type=oneshot`,
+  `ExecStart=/bin/sh -c 'notmuch dump > %h/notmuch-tags.txt'`) plus
+  `notmuch-dump.timer` (`OnCalendar=daily`, `Persistent=true`), enabled with
+  `systemctl --user enable --now notmuch-dump.timer`.
 
 ## Recovery
 

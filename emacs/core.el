@@ -144,8 +144,8 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (load "~/dotfiles/emacs/agents.el" nil t)
 ;; Mail: notmuch + lieer + pandoc, from its own repo (README.md, "Mail").
 ;; The package gives my setup by default: C-c m m, sending through
-;; lieer, the saved searches, the colors.  custom.el only names my lieer
-;; directory and my labels.
+;; lieer, the saved searches, the colors.  custom.el names my lieer
+;; directory and my labels, and sets the current-line face.
 (use-package bagatelle--notmuch-lieer-pandoc-openrouter
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
        :rev :newest)
