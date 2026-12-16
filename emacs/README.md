@@ -8,7 +8,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `early-init.el` | Runs before packages and the first frame: no toolbar, Menlo 18, package archives, silent native-comp |
 | `core.el` | Package machinery, defaults, layout autosave (desktop.el). Loads the files below |
 | `editing.el` | Editing and navigation commands, editing and UI settings, global keys, the `C-c` personal map |
-| `review.el` | Review of agent-generated changes: installs hunk-notes and [bagatelle-review](https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes), sets the diff-hl colors and the `C-c ,` key |
+| `review.el` | Review of agent-generated changes: installs diff-hl, eca, hunk-notes and [bagatelle--eca-diff-hl-hunk-notes](https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes), which sets the keys, colors and options |
 | `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
@@ -333,17 +333,19 @@ lets you annotate the diff, magit's included, with inline comments. One
 command hands all comments to the agent as a single Markdown prompt in its
 chat (ECA by default).
 
-The code lives in its own package, `bagatelle-review`, in
+The code lives in its own package, `bagatelle--eca-diff-hl-hunk-notes`, in
 [gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes](https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes)
 (its README documents every command and option; its tests run there).
 It is a tuning on top of Arthur Heymans'
 [hunk-notes](https://github.com/ArthurHeymans/emacs-hunk-notes) and
-diff-hl, not a fork. `review.el` installs both with `:vc` and keeps only
-this config's own choices: the colors of the fringe bars and the `C-c ,`
-binding in the personal map. The hunk-notes options (auto-enable in diff
-buffers, ECA as the default agent, comment faces) stay in `custom.el`.
-Until the package's `initial-import` branch is merged into its main,
-`review.el` installs from that branch.
+diff-hl, not a fork. `review.el` holds only the install block, the same
+text as the Install section of the package's README: the `use-package`
+forms for diff-hl, eca, hunk-notes and the package. The package sets the
+rest when it loads, as defaults: the `C-c ,` binding, the colors of the
+fringe bars and of the comments, and the hunk-notes options (auto-enable
+in diff buffers, ECA as the default agent, submit on send). Nothing of
+it is in `custom.el`. Until the package's `initial-import` branch is
+merged into its main, `review.el` installs from that branch.
 
 ### Entry points
 
@@ -364,7 +366,7 @@ on, its own keys win: `C-c , s` sends and `C-c , r` resolves:
 | Key | Command |
 |---|---|
 | `C-c , r` | review any git revision |
-| `C-c , m` | in magit-status or a magit diff, review the commit at point in its own buffer (keyed by the commit); in a plain diff buffer, start a review in place; inside a review buffer, it shows an error: use `C-c , w` or `C-c , r` there instead |
+| `C-c , m` | review what point is on in magit: a file or hunk under Unstaged or Staged changes opens that review at the file and line; a commit opens its review; in a magit diff or revision buffer, the review is in that buffer; anywhere else, and inside a review buffer, it shows an error |
 | `C-c , o f` | review the changes to one file since HEAD (staged and unstaged together) |
 | `C-c , o r` | review a git range (`base..target`, for example the whole branch of an agent) |
 | `C-c , o d` | review the diff buffer you are in (any unified diff) |
