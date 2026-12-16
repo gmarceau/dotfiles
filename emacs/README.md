@@ -406,31 +406,25 @@ buffer, the default is the revision at point:
 
 Reading Gmail with notmuch. The code is in its own repo,
 [emacs-bagatelle--notmuch-lieer-pandoc-openrouter](https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter)
-(package `bagatelle-notmuch`, prefix `gm/bagatelle-notmuch-`). Its README
-explains what it does: HTML mail as Markdown through pandoc
-(`bagatelle-notmuch-pandoc.el`), threads grouped by sender with `S`
-(`bagatelle-notmuch-by-sender.el`), send and archive (`C-c C-c`), `SPC`
-that never archives, and the fixture scrubber. The two named files also
-work alone; `core.el` loads the whole package. Its tests live there too. `core.el` installs it
-with use-package `:vc`. Setting up Gmail + notmuch + lieer: top-level
-README, "Mail setup", and `notmuch/SETUP.md`.
+(package `bagatelle--notmuch-lieer-pandoc-openrouter`, prefix
+`gm/bagatelle-notmuch-`). Its README explains what it does: HTML mail as
+Markdown through pandoc, threads grouped by sender with `S`, send and
+archive (`C-c C-c`), `SPC` that never archives, and the fixture scrubber.
+Its tests live there too. `core.el` installs it with use-package `:vc`.
+Setting up Gmail + notmuch + lieer: top-level README, "Mail setup", and
+`notmuch/SETUP.md`.
 
-What stays here is my own setup:
+The package gives my setup by default, so little stays here. From the
+package (see its README, "Defaults it gives to notmuch and message.el"):
 
-- **`C-c m m`** opens the notmuch hello screen (`core.el`, in the
-  `personal-map` of `editing.el`).
-- **Sending** goes through lieer: `custom.el` sets `mail-user-agent`
-  (`notmuch-user-agent`), `message-confirm-send` (`t`),
-  `message-send-mail-function` (`message-send-mail-with-sendmail`),
-  `sendmail-program` (`"gmi"`), `message-sendmail-extra-arguments`
-  (`gmi send --quiet -t -C /opt/mail/gmarceau.gmail`), `notmuch-fcc-dirs`
-  (`nil`) and `notmuch-mua-send-hook` (`notmuch-mua-attachment-check`).
-  Gmail keeps the Sent copy. Drafts saved in Emacs stay in
-  `/opt/mail/drafts`, never in Gmail.
-- **Always the HTML part**: `notmuch-multipart/alternative-discouraged`
-  is `("text/plain")` in `custom.el`.
-- The hello screen mirrors the Gmail sidebar. Saved searches, in this
-  order (`notmuch-saved-searches` in `custom.el`):
+- **`C-c m m`** opens the notmuch hello screen.
+- **Sending** through lieer (`gmi send --quiet -t -C <lieer directory>`),
+  with a "Send message?" prompt and the attachment check. Gmail keeps the
+  Sent copy. Drafts saved in Emacs stay in `/opt/mail/drafts`, never in
+  Gmail.
+- **Always the HTML part** of a message with both.
+- **The hello screen mirrors the Gmail sidebar.** Saved searches, in this
+  order:
 
   | Entry | Query | `j` key |
   |---|---|---|
@@ -443,34 +437,36 @@ What stays here is my own setup:
   | Updates / Forums | `tag:inbox and tag:<tab>` | `u` / – |
   | Primary / Updates / Forums (by sender) | the same queries, wrapped in parentheses | |
 
-  Counts are unread messages, except Drafts (all). Then a **Labels**
-  section: CHAOC, cold-outreach, main, marketing, newsletter,
-  paton-family, transaction (`tag:<label>`). Then the stock sections:
-  Search, recent searches, and All tags.
+  Counts are unread messages, except Inbox (all tabs) and Drafts (all).
+  Searches list the newest thread first, and every entry stays even at 0.
 - **By sender**: the three "(by sender)" entries list their threads grouped
-  by sender (see the repo's README). Use them to act on all the mail of one
-  newsletter: find its group, then `*` (tag every thread in the buffer) or
-  `k d` on a region.
+  by sender. Use them to act on all the mail of one newsletter: find its
+  group, then `*` (tag every thread in the buffer) or `k d` on a region.
+- **Colors**, calm as Gmail's dark theme. Nothing is bold. An unread
+  thread has a background a shade lighter than the window; read threads
+  keep the normal background. Dates, `[n/m]` counts and tags are soft
+  grey. Starred threads keep normal colors and show notmuch's star icon.
+  In a thread, each message header is a soft bar.
+- **Hidden tags**, as Gmail hides them: inbox, unread, sent, draft,
+  attachment, signed, encrypted, important, the tab tags (personal,
+  social, updates, forums, promotions), new, replied, passed and
+  YELLOW_STAR. Labels, spam and trash still show. To see every tag of a
+  message, `+` or `-` then `TAB` completes over them.
+
+What stays here, in `custom.el`, is what is mine alone:
+
+- **My lieer directory**: `gm/bagatelle-notmuch-lieer-directory` is
+  `/opt/mail/gmarceau.gmail`. Setting it is what turns sending on.
+- **A Labels section** on the hello screen, after the saved searches
+  (`notmuch-hello-sections`): CHAOC, cold-outreach, main, marketing,
+  newsletter, paton-family, transaction (`tag:<label>`), with unread
+  counts. Then the stock sections: Search, recent searches, and All tags.
+- **The current line** is a faint blue (the `hl-line` face).
+- `olivetti-body-width` (140) sets the width of the centered column, for
+  mail (where the package sets the same width) and for the ECA chat.
 - **Not in notmuch**: Gmail's Purchases and Snoozed are not labels in the
   Gmail API, so lieer has no tag for them. gmi-test is left out because it
   has no messages. The Gmail label **new** is left out too: notmuch uses
   `new` for mail that just arrived (`notmuch/config`), and lieer is told to
   ignore that tag. **Drafts** shows only drafts written in Gmail. Drafts
   saved in Emacs stay in `/opt/mail/drafts`.
-- **Colors**, calm as Gmail's dark theme (faces in `custom.el`'s
-  `custom-set-faces`). Nothing is bold. An unread thread has a background
-  a shade lighter than the window (`notmuch-search-unread-face`); read
-  threads keep the normal background. The current line is a faint blue
-  (`hl-line`). Dates, `[n/m]` counts and tags are soft grey. Starred
-  threads keep normal colors and show notmuch's star icon. In a thread,
-  each message header is a soft bar (`notmuch-message-summary-face`).
-- **Hidden tags** (`notmuch-tag-formats`), as Gmail hides them: inbox,
-  unread, sent, draft, attachment, signed, encrypted, important, the tab
-  tags (personal, social, updates, forums, promotions), new, replied,
-  passed and YELLOW_STAR. Labels, spam and trash still show. To see every
-  tag of a message, `+` or `-` then `TAB` completes over them.
-- The hello-screen settings are in `custom.el`: `notmuch-saved-searches`,
-  `notmuch-hello-sections` (the Labels section), `notmuch-tag-formats`,
-  `notmuch-search-oldest-first` (nil, newest first as in Gmail) and
-  `notmuch-show-empty-saved-searches` (t, every entry stays even at 0).
-  `olivetti-body-width` sets the width of the centered column.
