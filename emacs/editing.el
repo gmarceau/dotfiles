@@ -198,7 +198,7 @@ proceed."
 (use-package expand-region :defer t)
 
 ;; Its tweaks for ECA chats (backticks, bead ids) come from the
-;; bagatelle--eca-herdr-beads package, loaded in dev-tools.el.
+;; bagatelle-agent package, loaded in dev-tools.el.
 
 (use-package move-text :defer t)
 (use-package fzf

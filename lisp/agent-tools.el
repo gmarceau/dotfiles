@@ -3,7 +3,7 @@
 ;;; Commentary:
 
 ;; `jump-to-code' opens a file in $JUMP_CODE_HOME by a short name.
-;; The herdr and beads helpers moved to the bagatelle--eca-herdr-beads
+;; The herdr and beads helpers moved to the bagatelle-agent
 ;; package (emacs/dev-tools.el loads it).
 
 ;;; Code:

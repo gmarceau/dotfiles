@@ -9,7 +9,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `core.el` | Package machinery, defaults, layout autosave (desktop.el). Loads the files below |
 | `editing.el` | Editing and navigation commands, editing and UI settings, global keys, the `C-c` personal map |
 | `review.el` | Review of agent-generated changes: diff-hl, hunk-notes, their keys |
-| `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit; loads [emacs-bagatelle--eca-herdr-beads](https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads) (bead ids and `bd` buffers, replace-with-pseudocode through herdr, expand-region tweaks for ECA chats) |
+| `dev-tools.el` | Compilation, apheleia formatting, flycheck, coverage, magit; loads the [bagatelle-agent](https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads) package (bead ids and `bd` buffers, replace-with-pseudocode through herdr, expand-region tweaks for ECA chats) |
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
 | `agents.el` | Claude Code, ECA |

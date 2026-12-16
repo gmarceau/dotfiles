@@ -183,7 +183,7 @@ every formatter Apheleia would run on this buffer."
 ;; Bead ids at point and as buttons in bd output, `bd show' / `bd list' in
 ;; compilation buffers, replace-with-pseudocode through herdr's `hc', and
 ;; the expand-region tweaks for ECA chats.  Keys are in editing.el.
-(use-package bagatelle--eca-herdr-beads
+(use-package bagatelle-agent
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads"
        ;; Until initial-import is merged into main.
        :branch "initial-import" :rev :newest)
