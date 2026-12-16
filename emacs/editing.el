@@ -315,10 +315,9 @@ proceed."
 ;; and trackpad scrolling.  Set up on load.  It also binds C-c - and
 ;; C-c =; personal-map below replaces the C-c prefix, so it binds them
 ;; again.
-;; :branch points at the unmerged import branch; drop it once merged.
 (use-package bagatelle--osx-cmd-windmove
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove"
-       :branch "initial-import" :rev :newest)
+       :rev :newest)
   :demand t)
 
 

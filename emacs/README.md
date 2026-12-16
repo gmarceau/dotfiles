@@ -266,7 +266,7 @@ changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-chan
 | `<f2>` / `M-<f2>` | call macro / on region lines | `<f4>` | end/call macro (Emacs default) |
 | `<f9>` / `M-<f9>` | recompile / go to *compilation* | `<f8>` / `S-<f8>` | ECA next attention (/ in project) |
 | `<f3>` / `S-<f3>` | ECA next / previous chat, all workspaces (like `next-buffer`). It used to record a macro; record one with `C-x (` now | | |
-| `C-x w <arrow>` | windmove: select the window in that direction (arrows repeat; bagatelle--osx-cmd-windmove) | `C-x w S-<arrow>` | windmove: swap buffers with the window in that direction (arrows repeat; bagatelle--osx-cmd-windmove) |
+| `C-x w <arrow>` | windmove: swap buffers with the window in that direction (arrows repeat; bagatelle--osx-cmd-windmove) | `C-x w S-<arrow>` | windmove: select the window in that direction (arrows repeat; bagatelle--osx-cmd-windmove) |
 | `C-x n i` | narrow to indirect buffer | `C-x $` | selective display at column |
 | `C-h n` | man | `C-z` (GUI) | indent line, next line |
 | `M-.` / `M-,` | xref definition / back | `C-c l` (LSP buffers) | LSP prefix |
