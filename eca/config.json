@@ -6,24 +6,6 @@
       "completionUrlRelativePath": "/v1/chat/completions",
       "key": "${file:~/.config/eca/inco.key}",
       "models": {
-        "glm-5.3": {
-          "modelName": "glm-5.3",
-          "limit": {
-            "context": 1048576,
-            "output": 20000
-          },
-          "variants": {
-            "low": {
-              "reasoning_effort": "low"
-            },
-            "high": {
-              "reasoning_effort": "high"
-            },
-            "max": {
-              "reasoning_effort": "max"
-            }
-          }
-        },
         "glm-5.3-flash": {
           "modelName": "glm-5.3-flash",
           "limit": {
