@@ -163,6 +163,68 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
   (hl-line ((t :inherit nil :background "#1c2b3d"))))
 ;; End of the Install block.
 
+(defun my/gmi-sync--wanted-p (arg)
+  "Whether to run `gmi sync', from the raw prefix ARG.
+Prefix 1 means yes, prefix 0 means no; otherwise ask."
+  (pcase (and arg (prefix-numeric-value arg))
+    (1 t)
+    (0 nil)
+    (_ (y-or-n-p "Run gmi sync first? "))))
+
+(defun my/gmi-sync--filter (proc string)
+  "Insert STRING from PROC, replaying the \\r that redraws the progress bar."
+  (with-current-buffer (process-buffer proc)
+    (goto-char (point-max))
+    (let ((start (point)))
+      (insert (ansi-color-filter-apply string))
+      (comint-carriage-motion start (point)))
+    (when-let* ((window (get-buffer-window (current-buffer) t)))
+      (set-window-point window (point-max)))))
+
+(defun my/gmi-sync--sentinel (then)
+  "A sentinel that closes the sync window and calls THEN on success.
+On failure the window stays, to show the error."
+  (lambda (proc _event)
+    (when (memq (process-status proc) '(exit signal))
+      (if (not (zerop (process-exit-status proc)))
+          (message "gmi sync failed")
+        (when-let* ((window (get-buffer-window (process-buffer proc) t)))
+          (quit-window nil window))
+        (funcall then)))))
+
+(defun my/gmi-sync (then)
+  "Run `gmi sync' in the lieer directory, then call THEN if it succeeds.
+The output and progress bar show in *gmi sync*, a side window at the
+bottom.  gmi runs in a pty: it draws its progress bar only on a terminal."
+  (require 'comint)
+  (let* ((default-directory (file-name-as-directory
+                             gm/bagatelle-notmuch-lieer-directory))
+         (buf (get-buffer-create "*gmi sync*"))
+         (window (progn
+                   (with-current-buffer buf (erase-buffer))
+                   (display-buffer-in-side-window
+                    buf '((side . bottom) (window-height . 8)))))
+         (proc (make-process :name "gmi sync"
+                             :buffer buf
+                             :connection-type 'pty
+                             :command '("gmi" "sync")
+                             :filter #'my/gmi-sync--filter
+                             :sentinel (my/gmi-sync--sentinel then))))
+    ;; The pty has no width otherwise; size the bar to the window.
+    (when window
+      (set-process-window-size proc 24 (window-max-chars-per-line window)))))
+
+(defun my/notmuch-maybe-sync (arg)
+  "Open notmuch, after a `gmi sync' if wanted.
+With prefix 1, sync without asking; with prefix 0, do not sync.
+Otherwise ask.  See `my/gmi-sync'."
+  (interactive "P")
+  (if (my/gmi-sync--wanted-p arg)
+      (my/gmi-sync #'notmuch)
+    (notmuch)))
+
+(keymap-global-set "C-c m m" #'my/notmuch-maybe-sync)
+
 (dolist (init (file-expand-wildcards "~/dotfiles/*/init.el"))
   (load (file-name-sans-extension init) nil t))
 
