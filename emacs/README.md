@@ -13,7 +13,7 @@ Emacs 31. `~/.emacs` → `.emacs` → `emacs/core.el`; `~/.emacs.d/early-init.el
 | `languages.el` | File types and per-language settings |
 | `treesit-lsp.el` | Tree-sitter grammars and mode remapping, lsp-mode |
 | `agents.el` | ECA |
-| `custom.el` | Owned by Customize (`custom-file`, loaded first): every user option, theme, default face and safe local variable. Edit with `M-x customize-variable`. Do not use `setopt` or `use-package :custom` in the other files, because Customize would write them back as duplicates |
+| `custom.el` | Owned by Customize (`custom-file`, loaded first): every user option, theme, default face and safe local variable, except the settings of the bagatelle packages and their companions. Those are set with `:custom` and `:custom-face` in their `use-package` block, the same lines as the package's README Install block (personal values aside). Edit the rest with `M-x customize-variable` |
 
 ## What changed (Nov 2026 modernization, epic dotfiles-117)
 
@@ -272,7 +272,7 @@ changes. See [Reviewing agent-generated changes](#reviewing-agent-generated-chan
 
 ### Super (Cmd) keys
 
-`ns-command-modifier` is `super` (in `custom.el`), so Cmd+key is `s-<key>`. Dictation tools paste with a synthetic Cmd+V, which must reach Emacs as `s-v` (yank); with Cmd as Meta it would be `M-v` (scroll). Option is Meta.
+`ns-command-modifier` is `super` (in the `bagatelle--osx-cmd-windmove` block of `editing.el`), so Cmd+key is `s-<key>`. Dictation tools paste with a synthetic Cmd+V, which must reach Emacs as `s-v` (yank); with Cmd as Meta it would be `M-v` (scroll). Option is Meta.
 
 The Super keys (`s-Z`, `s-q`/`s-w` unbound, `M-s-<left>/<right>`), the `C-x w <arrow>` windmove repeat map, the `C-c -`/`C-c =` text-scale repeat, `C-x <down>` (bury-buffer), the unbound `C-<wheel-up>/<wheel-down>` and the trackpad scrolling settings now come from [emacs-bagatelle--osx-cmd-windmove](https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove) (`bagatelle--osx-cmd-windmove`, loaded in `editing.el`). Its README has the full table of Cmd keys.
 
@@ -441,15 +441,19 @@ package (see its README, "Defaults it gives to notmuch and message.el"):
   YELLOW_STAR. Labels, spam and trash still show. To see every tag of a
   message, `+` or `-` then `TAB` completes over them.
 
-What stays here, in `custom.el`, is what is mine alone:
+The package's `use-package` block in `core.el` (the README's Install
+block, with my directory) sets:
 
 - **My lieer directory**: `gm/bagatelle-notmuch-lieer-directory` is
   `/opt/mail/gmarceau.gmail`. Setting it is what turns sending on.
+- **The current line** is a faint blue (the `hl-line` face).
+
+What stays in `custom.el` is what is mine alone:
+
 - **A Labels section** on the hello screen, after the saved searches
   (`notmuch-hello-sections`): CHAOC, cold-outreach, main, marketing,
   newsletter, paton-family, transaction (`tag:<label>`), with unread
   counts. Then the stock sections: Search, recent searches, and All tags.
-- **The current line** is a faint blue (the `hl-line` face).
 - `olivetti-body-width` (140) sets the width of the centered column, for
   mail (where the package sets the same width) and for the ECA chat.
 - **Not in notmuch**: Gmail's Purchases and Snoozed are not labels in the

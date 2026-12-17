@@ -290,11 +290,21 @@ proceed."
 ;; <arrow> windmove repeat map, the text-scale repeat map, repeat-mode
 ;; and trackpad scrolling.  Set up on load.  It also binds C-c - and
 ;; C-c =; personal-map below replaces the C-c prefix, so it binds them
-;; again.
+;; again.  The block below is the Install block of the package's README,
+;; verbatim; keep the two identical:
+;; https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove
 (use-package bagatelle--osx-cmd-windmove
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--osx-cmd-windmove"
        :rev :newest)
-  :demand t)
+  :demand t
+  :custom
+  (ns-command-modifier 'super)
+  (mouse-wheel-scroll-amount '(1 ((shift) . 1)))
+  ;; Scroll a line at a time.  Leave scroll-margin at 0: a margin fights
+  ;; pixel-scroll-precision-mode and snaps the window back during slow
+  ;; scrolls.
+  (scroll-conservatively 101))
+;; End of the Install block.
 
 
 (defvar-keymap fzf-map

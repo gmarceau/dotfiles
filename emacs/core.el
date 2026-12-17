@@ -8,11 +8,13 @@
    "~/.emacs.d/early-init.el was not loaded: MELPA is missing, so packages may fail to install.
 Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 
-;; Customize owns every user option (variables, themes, faces): they live
-;; in custom.el, loaded first so packages see them as they load.  Don't set
-;; options with `setopt', `customize-set-variable' or use-package `:custom'
-;; in the other files: Customize would write them back here as duplicates.
-;; Plain `setq' is fine for things that aren't options.
+;; The settings of the bagatelle packages and their companions (options
+;; and faces) are set in their use-package block with `:custom' and
+;; `:custom-face', the same lines as the package's README Install block
+;; (personal values aside).  Every other option stays in custom.el, which
+;; Customize owns; edit those with M-x customize-variable.  custom.el is
+;; loaded first so packages see its options as they load.  Plain `setq'
+;; is fine for things that aren't options.
 (setq custom-file "~/dotfiles/emacs/custom.el")
 (load custom-file nil t)
 
@@ -88,7 +90,6 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (delete-selection-mode)
 
 (setq inhibit-startup-screen t)
-(setq mouse-wheel-scroll-amount '(1 ((shift) . 1)))
 (defalias 'yes-or-no-p 'y-or-n-p)
 (setq ring-bell-function #'ignore)
 ;; (global-linum-mode t)
@@ -144,12 +145,23 @@ Fix: ln -s ../dotfiles/emacs/early-init.el ~/.emacs.d/early-init.el"))
 (load "~/dotfiles/emacs/agents.el" nil t)
 ;; Mail: notmuch + lieer + pandoc, from its own repo (README.md, "Mail").
 ;; The package gives my setup by default: C-c m m, sending through
-;; lieer, the saved searches, the colors.  custom.el names my lieer
-;; directory and my labels, and sets the current-line face.
+;; lieer, the saved searches, the colors.  custom.el names my labels.
+;; The block below is the Install block of the package's README, with my
+;; lieer directory in place of the example one; keep the two the same:
+;; https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter
 (use-package bagatelle--notmuch-lieer-pandoc-openrouter
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter"
        :rev :newest)
-  :demand t)
+  :demand t
+  :custom
+  ;; Send mail through lieer from this directory, the one `gmi init'
+  ;; made.  It has no default: the path names your own account.
+  (gm/bagatelle-notmuch-lieer-directory "/opt/mail/gmarceau.gmail")
+  :custom-face
+  ;; A faint blue current line in the lists.  hl-line is a shared face:
+  ;; it also colors hl-line-mode elsewhere (I use it only in notmuch).
+  (hl-line ((t :inherit nil :background "#1c2b3d"))))
+;; End of the Install block.
 
 (dolist (init (file-expand-wildcards "~/dotfiles/*/init.el"))
   (load (file-name-sans-extension init) nil t))

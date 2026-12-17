@@ -34,7 +34,6 @@
  '(flycheck-sql-sqlint-executable "/opt/homebrew/bin/sql-lint")
  '(fzf/window-height 15)
  '(global-display-line-numbers-mode t)
- '(gm/bagatelle-notmuch-lieer-directory "/opt/mail/gmarceau.gmail" nil nil "Send mail through lieer from this directory (bagatelle--notmuch-lieer-pandoc-openrouter).")
  '(ido-auto-merge-work-directories-length -1 nil nil "Don't search other directories.")
  '(indent-tabs-mode nil)
  '(initial-major-mode 'text-mode)
@@ -76,7 +75,6 @@
                                  notmuch-hello-insert-recent-searches
                                  notmuch-hello-insert-alltags
                                  notmuch-hello-insert-footer) nil nil "The stock sections, plus a Labels section after the saved searches, as in Gmail's sidebar.  Counts are unread messages.")
- '(ns-command-modifier 'super)
  '(olivetti-body-width 140)
  '(package-vc-selected-packages
    '((bagatelle--notmuch-lieer-pandoc-openrouter :url
@@ -95,7 +93,6 @@
  '(safe-local-eval-forms '((text-scale-mode t)))
  '(safe-local-variable-values
    '((text-scale-mode-amount . 2) (text-scale-mode-amount . 3)))
- '(scroll-conservatively 101 nil nil "Scroll a line at a time.  Leave scroll-margin at 0: a margin fights pixel-scroll-precision-mode and snaps the window back during slow scrolls.")
  '(server-mode t)
  '(split-width-threshold 260 nil nil "Split side by side only on very wide frames.")
  '(tags-add-tables nil)
@@ -107,5 +104,4 @@
  ;; If you edit it by hand, you could mess it up, so be careful.
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
- '(default ((t (:inherit nil :extend nil :stipple nil :background "#161819" :foreground "#eeeeec" :inverse-video nil :box nil :strike-through nil :overline nil :underline nil :slant normal :weight regular :height 180 :width normal :foundry "nil" :family "Menlo"))))
- '(hl-line ((t :inherit nil :background "#1c2b3d")) nil "A faint blue current line (only notmuch lists use hl-line)."))
+ '(default ((t (:inherit nil :extend nil :stipple nil :background "#161819" :foreground "#eeeeec" :inverse-video nil :box nil :strike-through nil :overline nil :underline nil :slant normal :weight regular :height 180 :width normal :foundry "nil" :family "Menlo")))))

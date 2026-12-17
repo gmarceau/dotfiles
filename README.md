@@ -16,10 +16,14 @@ Packages are declared with `use-package` and install themselves on the
 first start (network needed). Machine-specific config goes in
 `~/dotfiles/<name>/init.el`, which `core.el` loads last.
 
-Every option lives in `custom.el`, which Customize owns (variables,
-theme, font, safe local variables). Change them with `M-x customize-variable`
-(or `setopt` in a machine-specific `init.el`), not with `setopt` or
-`use-package :custom` in the shared topic files.
+The settings of the bagatelle packages and their companions (options and
+faces) are set in their `use-package` block with `:custom` and
+`:custom-face`, the same lines as the package's README Install block
+(personal values aside). Every other option stays in `custom.el`, which
+Customize owns (variables, theme, font, safe local variables); edit those
+with `M-x customize-variable` (or `setopt` in a machine-specific
+`init.el`). `bin/check-bagatelle-readmes` compares each Install block with
+its copy in the dotfiles.
 
 ## ECA setup
 
