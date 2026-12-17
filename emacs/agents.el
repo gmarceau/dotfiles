@@ -26,6 +26,9 @@
   ;; Override only the process-kill step.
   (advice-add 'eca-process-stop :override #'my-eca--graceful-process-stop))
 
+;; The block below is the Install block of the package's README,
+;; verbatim; keep the two identical:
+;; https://github.com/gmarceau/emacs-bagatelle--desktop-read-eca
 ;; ECA, the Editor Code Assistant (from MELPA).
 (use-package eca
   :ensure t
@@ -38,6 +41,7 @@
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--desktop-read-eca"
        :rev :newest)
   :demand t)
+;; End of the Install block.
 
 ;; Defined below once eca-chat loads; this lets C-c e e load it.
 (autoload 'eca-chat-add-region-to-user-prompt "eca-chat" nil t)

@@ -1,9 +1,9 @@
 ;;; review.el --- Reviewing agent-generated changes: diff-hl, ECA, hunk-notes  -*- lexical-binding: t -*-
 
-;; The block below is the Install section of the package's README,
-;; verbatim; keep the two identical.  It holds every setting Customize
-;; can set (options, faces); the package itself sets the keys and the
-;; behavior when it loads:
+;; It holds every setting Customize can set (options, faces); the package
+;; itself sets the keys and the behavior when it loads.  The block below
+;; is the Install block of the package's README, verbatim; keep the two
+;; identical:
 ;; https://github.com/gmarceau/emacs-bagatelle--eca-diff-hl-hunk-notes
 
 (use-package diff-hl
@@ -50,5 +50,6 @@
        :rev :newest)
   :demand t
   :after (diff-hl hunk-notes))
+;; End of the Install block.
 
 ;;; review.el ends here

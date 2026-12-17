@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Compare each bagatelle README's Install block with its copy in emacs/*.el.
+
+Usage: check-bagatelle-readmes [REPO=README_PATH ...]
+
+In the dotfiles, an Install block starts after a comment line holding the
+package's GitHub URL, right after a comment that says "Install block", and
+ends at the line ";; End of the Install block.".  In the README it is the
+first ```elisp block after "## Install".  The READMEs are read from
+~/code/<repo>/README.md (or $BAGATELLE_README_DIR), unless an argument
+names another path for a repo.  Personal values are replaced by the
+README's example values before comparing (EXAMPLES below).
+
+Prints a diff for each block that differs and exits 1 if any does.
+"""
+
+import difflib
+import os
+import re
+import sys
+from pathlib import Path
+
+EMACS_DIR = Path(__file__).resolve().parent.parent / "emacs"
+URL = "https://github.com/gmarceau/"
+END = ";; End of the Install block."
+EXAMPLES = {'"/opt/mail/gmarceau.gmail"': '"/opt/mail/you.gmail"'}
+
+
+def dotfiles_blocks() -> dict[str, list[str]]:
+    blocks = {}
+    for el in sorted(EMACS_DIR.glob("*.el")):
+        lines = el.read_text().splitlines()
+        for i, line in enumerate(lines):
+            m = re.fullmatch(r";; " + re.escape(URL) + r"(emacs-bagatelle--[\w-]+)", line)
+            if not (m and i > 0 and "Install block" in " ".join(lines[max(0, i - 3) : i])):
+                continue
+            end = lines.index(END, i)
+            text = "\n".join(lines[i + 1 : end]).strip("\n")
+            for mine, example in EXAMPLES.items():
+                text = text.replace(mine, example)
+            blocks[m.group(1)] = text.splitlines()
+    return blocks
+
+
+def readme_block(path: Path) -> list[str]:
+    text = path.read_text()
+    install = text[text.index("\n## Install") :]
+    m = re.search(r"```elisp\n(.*?)\n```", install, re.S)
+    assert m, f"no elisp block in the Install section of {path}"
+    return m.group(1).splitlines()
+
+
+def main(argv: list[str]) -> int:
+    root = Path(os.environ.get("BAGATELLE_README_DIR", Path.home() / "code"))
+    overrides = dict(arg.split("=", 1) for arg in argv)
+    failed = False
+    for repo, block in dotfiles_blocks().items():
+        readme = Path(overrides.get(repo, root / repo / "README.md")).expanduser()
+        diff = list(
+            difflib.unified_diff(readme_block(readme), block, str(readme), f"dotfiles ({repo})", lineterm="")
+        )
+        print(f"{'DIFFERS' if diff else 'same   '} {repo}")
+        if diff:
+            failed = True
+            print("\n".join(diff))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
