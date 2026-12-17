@@ -185,6 +185,30 @@ proceed."
   (open-line 1)
   (indent-according-to-mode))
 
+(defcustom my/window-resize-step 4
+  "Lines or columns that the window resize commands move without a prefix.
+Applies to `enlarge-window', `shrink-window',
+`enlarge-window-horizontally' and `shrink-window-horizontally'.  A
+prefix argument still gives the count."
+  :type 'natnum
+  :group 'windows)
+
+(defun my/window-resize-delta ()
+  "The prefix argument as a number, or `my/window-resize-step' without one."
+  (if current-prefix-arg
+      (prefix-numeric-value current-prefix-arg)
+    my/window-resize-step))
+
+(defun my/window-resize-default-step (orig delta &rest rest)
+  "Call ORIG with DELTA from `my/window-resize-delta' when run as a command.
+REST holds ORIG's other arguments.  Lisp callers keep their own DELTA."
+  (interactive (list (my/window-resize-delta)))
+  (apply orig delta rest))
+
+(dolist (command '(enlarge-window shrink-window
+                   enlarge-window-horizontally shrink-window-horizontally))
+  (advice-add command :around #'my/window-resize-default-step))
+
 ;;; Settings
 
 ;; Options (fill-column, scrolling, line numbers, ...) are in custom.el.
