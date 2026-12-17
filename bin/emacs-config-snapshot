@@ -105,21 +105,26 @@ on which objects happen to be `eq'."
       (catch 'too-large (walk value)))))
 
 (defun snapshot-print (value)
+  "Return VALUE, normalized, as a string on one line, without abbreviation."
   (let ((print-length nil) (print-level nil) (print-circle nil)
         (print-escape-newlines t))
     (prin1-to-string (snapshot-normalize value))))
 
 (defun snapshot-value (value)
-  "Return VALUE printed, or its hash when too long, or nil when unprintable."
+  "Return VALUE printed, or its hash when too long, or nil when unprintable.
+Values that print as #<...> (buffers, processes, markers) are
+unprintable: their printed form changes from run to run."
   (let ((printed (condition-case err (snapshot-print value)
                    (error (format "<error %S>" err)))))
-    (cond ((null printed) nil)
-          ((string-match-p "#<" printed) nil)
+    (cond ((string-match-p "#<" printed) nil)
           ((> (length printed) snapshot-max-printed-length)
            (format "sha1:%s len:%d" (secure-hash 'sha1 printed) (length printed)))
           (t printed))))
 
 (defun snapshot-keymap-lines (name keymap)
+  "Return a key line for each binding in KEYMAP, the value of variable NAME.
+Prefix keymaps are followed, up to key sequences of 4 events, so a
+keymap that contains itself does not loop forever."
   (let (lines)
     (cl-labels ((walk (map prefix)
                   (map-keymap
@@ -137,14 +142,63 @@ on which objects happen to be `eq'."
       (walk keymap []))
     lines))
 
+(defun snapshot-variable-line (symbol)
+  "Return the var line of variable SYMBOL, or nil when it is unprintable."
+  (let* ((value (symbol-value symbol))
+         (printed (snapshot-value
+                   (if (memq symbol snapshot-unordered-variables)
+                       (sort value :key #'snapshot-print :lessp #'string<)
+                     value))))
+    (when printed
+      (format "var %s = %s" symbol printed))))
+
+(defun snapshot-advice-line (symbol)
+  "Return the adv line of function SYMBOL, its advice sorted."
+  (let (advices)
+    (advice-mapc (lambda (f props) (push (snapshot-print (list f props)) advices))
+                 symbol)
+    (format "adv %s = %s" symbol (string-join (sort advices #'string<) " "))))
+
 (defun snapshot-dotfiles-file-p (file)
+  "Return non-nil if FILE is under a directory named dotfiles."
   (and file (string-match-p "/dotfiles/" (file-truename file))))
 
-(defun snapshot ()
+(defun snapshot-symbol-lines (symbol)
+  "Return the snapshot lines about SYMBOL.
+One symbol can give lines of several kinds: as a keymap or a variable,
+as a function, as an advised function and as a face."
+  (let ((name (symbol-name symbol))
+        lines)
+    (when (boundp symbol)
+      (let ((value (symbol-value symbol)))
+        (cond ((keymapp value)
+               (unless (string-match-p "--" name)
+                 (setq lines (snapshot-keymap-lines name value))))
+              ((not (or (keywordp symbol)
+                        (string-match-p snapshot-volatile-variables name)))
+               (when-let* ((line (snapshot-variable-line symbol)))
+                 (push line lines))))))
+    (when (fboundp symbol)
+      (when (snapshot-dotfiles-file-p (symbol-file symbol 'defun))
+        (push (format "fun %s = %s" name
+                      (or (snapshot-value (symbol-function symbol)) "<unprintable>"))
+              lines))
+      (when (advice--p (advice--symbol-function symbol))
+        (push (snapshot-advice-line symbol) lines)))
+    (when (facep symbol)
+      (dolist (prop '(saved-face customized-face))
+        (when (get symbol prop)
+          (push (format "face %s %s = %s" name prop (snapshot-print (get symbol prop)))
+                lines))))
+    lines))
+
+(defun snapshot-load-config ()
+  "Load the early init file and the init file, as a normal startup would."
   (setq user-init-file (expand-file-name (or (getenv "EMACS_SNAPSHOT_INIT") "~/.emacs")))
-  ;; Read before the variables are removed from the environment below.
   (let ((early-init (expand-file-name (or (getenv "EMACS_SNAPSHOT_EARLY_INIT")
                                           "~/.emacs.d/early-init.el"))))
+    ;; Take our own settings out of the environment, so that
+    ;; `process-environment' prints the same with or without them.
     (setq process-environment
           (cl-remove-if (lambda (entry) (string-match-p "\\`EMACS_SNAPSHOT_\\(EARLY_\\)?INIT=" entry))
                         process-environment))
@@ -153,40 +207,15 @@ on which objects happen to be `eq'."
   (load user-init-file nil t t)
   (dolist (library snapshot-mode-libraries)
     (ignore-errors (require library nil t)))
-  (ignore-errors (run-hooks 'after-init-hook 'emacs-startup-hook))
+  (ignore-errors (run-hooks 'after-init-hook 'emacs-startup-hook)))
+
+(defun snapshot ()
+  "Load the config, then print every snapshot line, sorted."
+  (snapshot-load-config)
   (let (lines)
-    (mapatoms
-     (lambda (symbol)
-       (let ((name (symbol-name symbol)))
-         (when (and (boundp symbol) (keymapp (symbol-value symbol))
-                    (not (string-match-p "--" name)))
-           (setq lines (nconc (snapshot-keymap-lines name (symbol-value symbol)) lines)))
-         (when (and (boundp symbol) (not (keymapp (symbol-value symbol)))
-                    (not (keywordp symbol))
-                    (not (string-match-p snapshot-volatile-variables name)))
-           (let ((printed (snapshot-value
-                           (if (memq symbol snapshot-unordered-variables)
-                               (sort (copy-sequence (symbol-value symbol))
-                                     (lambda (x y) (string< (snapshot-print x) (snapshot-print y))))
-                             (symbol-value symbol)))))
-             (when printed (push (format "var %s = %s" name printed) lines))))
-         (when (and (fboundp symbol)
-                    (snapshot-dotfiles-file-p (symbol-file symbol 'defun)))
-           (push (format "fun %s = %s" name
-                         (or (snapshot-value (symbol-function symbol)) "<unprintable>"))
-                 lines))
-         (when (and (fboundp symbol) (advice--p (advice--symbol-function symbol)))
-           (let (advices)
-             (advice-mapc (lambda (f props) (push (snapshot-print (list f props)) advices))
-                          symbol)
-             (push (format "adv %s = %s" name (string-join (sort advices #'string<) " "))
-                   lines)))
-         (when (facep symbol)
-           (dolist (prop '(saved-face customized-face))
-             (when (get symbol prop)
-               (push (format "face %s %s = %s" name prop (snapshot-print (get symbol prop)))
-                     lines)))))))
-    (princ (mapconcat #'identity (sort lines #'string<) "\n"))
+    (mapatoms (lambda (symbol)
+                (setq lines (nconc (snapshot-symbol-lines symbol) lines))))
+    (princ (string-join (sort lines #'string<) "\n"))
     (terpri)))
 
 (snapshot)
