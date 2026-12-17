@@ -1,9 +1,11 @@
 #compdef jump
 #autoload
 
+# jump_fd_search comes from .zsh-jump.sh. If fd is missing it prints an
+# install hint to stderr and returns nothing to complete.
 _jump () {
     local -a files
     local current_word="$IPREFIX$PREFIX"
-    files=($(cd $JUMP_CODE_HOME; fd --type d --full-path --max-depth 4 --exclude docs -F ${current_word%/}))
+    files=($(jump_fd_search ${current_word%/}))
     _describe  'code directory files' files
 }
