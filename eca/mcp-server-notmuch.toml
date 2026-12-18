@@ -1,0 +1,25 @@
+# Config for hgn/mcp-server-notmuch, the read-only mail tools of the ECA
+# "email" agent (see agent.email in config.json). No --allow-* flag is given,
+# so the draft, tag and export tools do not exist.
+
+[notmuch]
+# The server runs notmuch with PATH=/usr/bin:/bin:/usr/local/bin, which
+# misses Homebrew, so give the full path.
+binary = "/opt/homebrew/bin/notmuch"
+
+[limits]
+# Caps on what one tool call returns.
+max_body_chars = 20000
+max_attachment_chars = 20000
+
+[scopes]
+default = "mail"
+
+# The only scope, so every search, count and listing leaves out spam and
+# trash. This is for convenience, not security: reading a thread or message
+# by its id does not apply the scope.
+[scopes.mail]
+query = "not tag:spam and not tag:trash"
+description = "All mail except spam and trash."
+# To also hide family and CHAOC mail, use this query instead:
+# query = "not tag:spam and not tag:trash and not tag:paton-family and not tag:CHAOC"

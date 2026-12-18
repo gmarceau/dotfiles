@@ -136,6 +136,39 @@
     "playwright": {
       "command": "npx",
       "args": ["-y", "@playwright/mcp@latest", "--browser", "firefox"]
+    },
+    "notmuch": {
+      "command": "/opt/homebrew/bin/uvx",
+      "args": ["--prerelease=allow", "mcp-server-notmuch==3.0.0",
+               "--config", "/Users/gmarceau/dotfiles/eca/mcp-server-notmuch.toml"]
+    }
+  },
+  "agent": {
+    "email": {
+      "mode": "primary",
+      "description": "Read-only mail: search and summarize notmuch mail. No shell, files, web or send.",
+      "prompts": {
+        "chat": "${file:~/dotfiles/eca/email-agent-prompt.md}"
+      },
+      "disabledTools": ["(?!notmuch__).*"],
+      "toolCall": {
+        "approval": {
+          "byDefault": "deny",
+          "allow": { "notmuch": {} }
+        }
+      }
+    },
+    "code": {
+      "disabledTools": ["preview_file_change", "notmuch"]
+    },
+    "plan": {
+      "disabledTools": ["edit_file", "write_file", "move_file", "git", "notmuch"]
+    },
+    "general": {
+      "disabledTools": ["preview_file_change", "notmuch"]
+    },
+    "explorer": {
+      "disabledTools": ["edit_file", "write_file", "move_file", "preview_file_change", "git", "notmuch"]
     }
   },
   "$schema": "https://eca.dev/config.json"
