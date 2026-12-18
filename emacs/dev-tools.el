@@ -181,13 +181,16 @@ every formatter Apheleia would run on this buffer."
 ;; Bead ids at point and as buttons in bd output, `bd show' / `bd list' in
 ;; compilation buffers, replace-with-pseudocode through an ECA chat, and
 ;; the expand-region tweaks for ECA chats.  The package binds its own keys
-;; (C-c f b, C-c f B, M-=, M-+), so it loads after editing.el puts
+;; (C-c f b, C-c f B, C-c e h, M-=, M-+), so it loads after editing.el puts
 ;; personal-map on C-c.  ECA's own settings are in agents.el.  The block
 ;; below is the Install block of the package's README, verbatim; keep the
 ;; two identical:
 ;; https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads
 (use-package expand-region :defer t)
 (use-package eca :defer t)
+(use-package herdr
+  :vc (:url "https://github.com/srnnkls/herdr.el" :rev :newest)
+  :defer t)
 (use-package bagatelle--eca-herdr-beads
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads"
        :rev :newest)
