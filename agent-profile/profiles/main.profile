@@ -4,6 +4,8 @@
 gmarceau/skills@dotfiles-common # own set; see https://github.com/gmarceau/skills (collection layout)
 gmarceau/skills@python-stack # his usual Python stack
 gmarceau/skills@deep-review # multi-theme review workflow (request-gated)
+gmarceau/skills@light-review # lighter deep-review; in-context, no subagent dispatch
+gmarceau/skills@bead-draft # draft project plan as beads following a testing strategy
 gmarceau/skills@hc-subagents # herdr/hc interactive subagent protocol (fires on subagent launch)
 gmarceau/skills@emacs-conventions # his emacs config conventions (elisp edits)
 gmarceau/skills@slicer-3mf # Creality/Orca/Bambu 3MF editing pipeline
