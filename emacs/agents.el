@@ -143,6 +143,24 @@ consumed the steer."
           (eca-chat--select-window)
           (goto-char (point-max))))))
 
+  (defun eca-chat-yes ()
+    "Insert \" : yes\" in the chat prompt, unsent.
+Point lands at the beginning of the line after it, for
+qualifications.  RET then sends the prompt — as the answer to a
+pending question, a steer while the agent runs, or a plain prompt
+otherwise."
+    (interactive)
+    (goto-char (eca-chat--insert-prompt ": yes\n")))
+
+  (defun eca-chat-no ()
+    "Insert \" : no\" in the chat prompt, unsent.
+Point lands at the beginning of the line after it, for
+qualifications.  RET then sends the prompt — as the answer to a
+pending question, a steer while the agent runs, or a plain prompt
+otherwise."
+    (interactive)
+    (goto-char (eca-chat--insert-prompt ": no\n")))
+
   (defun my/eca-chat-for-buffer ()
     "Return (SESSION . CHAT) for the most recently used live chat in this repo.
 A chat qualifies when one of its session's workspace folders contains
@@ -307,6 +325,10 @@ them by how much the redraw moved the prompt."
   (keymap-set eca-chat-mode-map "C-c M-!" #'eca-chat-run-shell-command)
   (keymap-set eca-chat-mode-map "C-c C-e" #'eca-chat-edit-steer)
   (keymap-set eca-chat-mode-map "C-c C-g" #'eca-chat-stop-prompt)
+  ;; C-c y types the " : yes" answer; RET sends it.
+  (keymap-set eca-chat-mode-map "C-c y" #'eca-chat-yes)
+  ;; C-c Y types the " : no" answer; RET sends it.
+  (keymap-set eca-chat-mode-map "C-c Y" #'eca-chat-no)
   ;; C-c C-p runs compile like everywhere else; eca-chat-repeat-prompt
   ;; is redundant with M-p history.
   (keymap-set eca-chat-mode-map "C-c C-p" #'compile)
