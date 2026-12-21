@@ -209,6 +209,28 @@ REST holds ORIG's other arguments.  Lisp callers keep their own DELTA."
                    enlarge-window-horizontally shrink-window-horizontally))
   (advice-add command :around #'my/window-resize-default-step))
 
+;; `C-x w r <left>' & co. failed with "Window ... too small for
+;; splitting" in olivetti windows: `window--transpose' splits with
+;; pixel sizes, but `split-window' calls the `split-window' window
+;; parameter (olivetti-split-window) with only (WINDOW SIZE SIDE),
+;; dropping PIXELWISE and REFER, so -724 pixels is read as -724
+;; lines.  Clear only that parameter there and restore it after.
+;; Do not bind `ignore-window-parameters': `split-window' then skips
+;; its side-window handling and splits beside the side window.
+(define-advice window--transpose (:around (fn window &rest args)
+                                  my-clear-split-window-parameter)
+  (let ((saved (delq nil
+                     (mapcar (lambda (w)
+                               (when-let* ((p (window-parameter
+                                               w 'split-window)))
+                                 (cons w p)))
+                             (window-list (window-frame window) 'nomini)))))
+    (dolist (s saved) (set-window-parameter (car s) 'split-window nil))
+    (unwind-protect (apply fn window args)
+      (dolist (s saved)
+        (when (window-live-p (car s))
+          (set-window-parameter (car s) 'split-window (cdr s)))))))
+
 ;;; Settings
 
 ;; Options (fill-column, scrolling, line numbers, ...) are in custom.el.
