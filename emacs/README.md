@@ -406,6 +406,8 @@ The package gives my setup by default, so little stays here. From the
 package (see its README, "Defaults it gives to notmuch and message.el"):
 
 - **`C-c m m`** opens the notmuch hello screen.
+- **`C-c m k`** runs `gmi sync`, then says how many mails it brought to
+  Primary, Updates and Forums.
 - **Sending** through lieer (`gmi send --quiet -t -C <lieer directory>`),
   with a "Send message?" prompt and the attachment check. Gmail keeps the
   Sent copy. Drafts saved in Emacs stay in `/opt/mail/drafts`, never in
