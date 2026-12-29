@@ -10,6 +10,7 @@ gmarceau/emacs-bagatelle--eca-herdr-beads@eca-herdr # herdr/hc interactive subag
 gmarceau/skills@emacs-conventions # his emacs config conventions (elisp edits)
 gmarceau/skills@slicer-3mf # Creality/Orca/Bambu 3MF editing pipeline
 gmarceau/skills@inco-sync-ops # inco provider model sync runbook
+gmarceau/skills@eca-config # addendum to ECA's built-in eca-manage: MCP logins, search with Kagi
 gmarceau/agent-profile@agent-profile # what agent-profile is for; points to -h
 conorbronsdon/avoid-ai-writing@avoid-ai-writing # AI-tells audit (detect mode) and rewrite; prose review
 gmarceau/skills@plain-comments # plain-language comments and docstrings (uses avoid-ai-writing)
