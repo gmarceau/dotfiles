@@ -189,7 +189,7 @@ every formatter Apheleia would run on this buffer."
 (use-package expand-region :defer t)
 (use-package eca :defer t)
 (use-package herdr
-  :vc (:url "https://github.com/srnnkls/herdr.el" :rev :newest)
+  :vc (:url "https://github.com/gmarceau/herdr.el" :rev :newest)
   :defer t)
 (use-package bagatelle--eca-herdr-beads
   :vc (:url "https://github.com/gmarceau/emacs-bagatelle--eca-herdr-beads"

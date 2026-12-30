@@ -77,7 +77,7 @@
                                  notmuch-hello-insert-footer) nil nil "The stock sections, plus a Labels section after the saved searches, as in Gmail's sidebar.  Counts are unread messages.")
  '(olivetti-body-width 140)
  '(package-vc-selected-packages
-   '((herdr :url "https://github.com/srnnkls/herdr.el")
+   '((herdr :url "https://github.com/gmarceau/herdr.el")
      (bagatelle--notmuch-lieer-pandoc-openrouter :url
                                                  "https://github.com/gmarceau/emacs-bagatelle--notmuch-lieer-pandoc-openrouter")
      (bagatelle--desktop-read-eca :url

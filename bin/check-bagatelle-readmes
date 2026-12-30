@@ -23,7 +23,11 @@ from pathlib import Path
 EMACS_DIR = Path(__file__).resolve().parent.parent / "emacs"
 URL = "https://github.com/gmarceau/"
 END = ";; End of the Install block."
-EXAMPLES = {'"/opt/mail/gmarceau.gmail"': '"/opt/mail/you.gmail"'}
+EXAMPLES = {
+    '"/opt/mail/gmarceau.gmail"': '"/opt/mail/you.gmail"',
+    # herdr.el comes from the fork, which carries fixes not yet upstream.
+    '"https://github.com/gmarceau/herdr.el"': '"https://github.com/srnnkls/herdr.el"',
+}
 
 
 def dotfiles_blocks() -> dict[str, list[str]]:
