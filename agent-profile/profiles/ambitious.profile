@@ -3,4 +3,4 @@
 
 anthropics/skills@skill-creator
 anthropics/skills@webapp-testing
-gmarceau/skills@dotfiles-common # own set; see https://github.com/gmarceau/skills (collection layout)
+gmarceau/skills@common-conventions # own set; see https://github.com/gmarceau/skills (collection layout)
