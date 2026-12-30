@@ -71,7 +71,7 @@ With prefix N, move N chats forward (backward if negative), like
 
   (defun eca-chat-run-shell-command (command)
     "Run COMMAND and send both it and its output to the current agent."
-    (interactive (list (read-shell-command "Shell command: ")))
+    (interactive (list (read-shell-command "Run and send to ECA chat: ")))
     (when (string-empty-p (string-trim command))
       (user-error "Shell command cannot be empty"))
     (let ((session (eca-session)))
