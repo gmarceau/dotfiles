@@ -301,7 +301,8 @@ them by how much the redraw moved the prompt."
   ;; whenever a window starts showing an ECA chat (F3, switch-buffer...).
   (defun my-eca-workspaces-follow-chat (&optional frame)
     "Move *eca-workspaces* point to the line of FRAME's selected chat."
-    (when-let* ((dash (get-buffer eca-workspaces-buffer-name))
+    (when-let* (((boundp 'eca-workspaces-buffer-name)) ; once its file is loaded
+                (dash (get-buffer eca-workspaces-buffer-name))
                 (chat (window-buffer (frame-selected-window frame)))
                 (chat-id (and (not (eq chat dash))
                               (buffer-local-value 'eca-chat--id chat))))
